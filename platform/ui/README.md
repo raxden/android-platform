@@ -31,6 +31,10 @@ single<ThemeProvider> {
 
 `Theme.isDarkTheme()` resolves `Theme.Device` with the system setting.
 
+`Apply { ... }` also sets the status bar and navigation bar icon appearance from the resolved
+theme, so the system bars match an app choice that differs from the system setting (a light
+navigation bar in a dark theme gets a white contrast scrim with 3-button navigation).
+
 ### Following the user's choice
 
 `UIDIModule` binds `ThemeDelegate`. The app only binds a `ThemeSource` that maps its stored

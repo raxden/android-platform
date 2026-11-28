@@ -60,7 +60,12 @@ private fun SetSystemBarsTheme(
         SideEffect {
             val window = (view.context as Activity).window
             window.statusBarColor = Color.Transparent.toArgb()
-            WindowCompat.getInsetsController(window, view).isAppearanceLightStatusBars = !darkTheme
+            // Both bars follow the app theme, which can differ from the system one: a light
+            // navigation bar in a dark theme gets a white contrast scrim with 3-button navigation.
+            WindowCompat.getInsetsController(window, view).apply {
+                isAppearanceLightStatusBars = !darkTheme
+                isAppearanceLightNavigationBars = !darkTheme
+            }
         }
     }
 }
