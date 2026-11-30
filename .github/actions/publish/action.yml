@@ -16,6 +16,16 @@ inputs:
     required: false
     default: '--no-configuration-cache'
 
+  validation-timeout-minutes:
+    description: 'Max minutes to wait for the deployment to reach VALIDATED (fails on FAILED or timeout)'
+    required: false
+    default: "30"
+
+  publishing-timeout-minutes:
+    description: 'Max minutes to wait for the deployment to reach PUBLISHED. Only used with AUTOMATIC; USER_MANAGED ends at VALIDATED'
+    required: false
+    default: "30"
+
   username:
     description: 'Maven Central Portal portal username (CENTRAL_PORTAL_USERNAME)'
     required: true
@@ -80,14 +90,32 @@ runs:
         fi
 
         gradleArgs='${{ inputs.gradle-args }}'
-  
+        publishingType="${{ inputs.publishing-type }}"
+        log="$RUNNER_TEMP/publish-aggregation.log"
+
+        # Gradle waits (NMCP) until the deployment is VALIDATED (USER_MANAGED) or
+        # PUBLISHED (AUTOMATIC). It fails on FAILED or timeout; pipefail propagates it.
         echo "::group::./gradlew publishAggregationToCentralPortal"
         # shellcheck disable=SC2086
         ./gradlew publishAggregationToCentralPortal \
           -PnmcpProjects="$NMCP_PROJECTS" \
-          -PpublishingType="${{ inputs.publishing-type }}" \
-          $gradleArgs
+          -PpublishingType="$publishingType" \
+          -PvalidationTimeoutMinutes="${{ inputs.validation-timeout-minutes }}" \
+          -PpublishingTimeoutMinutes="${{ inputs.publishing-timeout-minutes }}" \
+          $gradleArgs 2>&1 | tee "$log"
         echo "::endgroup::"
+
+        deploymentId=$(sed -n "s/.*deployment bundle '\([^']*\)' uploaded.*/\1/p" "$log" | tail -n 1)
+
+        if [[ "$publishingType" == "AUTOMATIC" ]]; then
+          finalState="PUBLISHED"
+          if ! grep -q "Nmcp: deployment is published" "$log"; then
+            echo "::error::Deployment ${deploymentId:-unknown} did not report PUBLISHED"
+            exit 1
+          fi
+        else
+          finalState="VALIDATED"
+        fi
 
         # Best-effort coordinates (group:module) and version per published module
         rows=""
@@ -104,7 +132,15 @@ runs:
         done < <(echo '${{ inputs.modules }}' | jq -r '.[]')
 
         {
-          echo "## 🚀 Published to Maven Central"
+          if [[ "$finalState" == "PUBLISHED" ]]; then
+            echo "## 🚀 Published to Maven Central"
+          else
+            echo "## ✅ Deployment validated (USER_MANAGED): release it manually from the Central Portal"
+          fi
+          echo ""
+          echo "- Deployment id: \`${deploymentId:-unknown}\`"
+          echo "- Final state: \`$finalState\`"
+          echo "- Publishing type: \`$publishingType\`"
           echo ""
           echo "| Module | Version |"
           echo "|---|---|"
@@ -112,10 +148,9 @@ runs:
           echo ""
           echo "<details><summary>Publish details</summary>"
           echo ""
-          echo "- Publishing type: \`${{ inputs.publishing-type }}\`"
           echo "- Gradle modules: \`$NMCP_PROJECTS\`"
           echo "</details>"
           echo ""
         } >> "$GITHUB_STEP_SUMMARY"
 
-        echo "::notice title=Maven publish::Published $notice (${{ inputs.publishing-type }})"
+        echo "::notice title=Maven publish::$finalState $notice ($publishingType, deployment ${deploymentId:-unknown})"

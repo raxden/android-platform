@@ -3,7 +3,6 @@ import extension.getLibraryArtifactIds
 import extension.getProperty
 import extension.getPublicationName
 import java.time.Duration
-import java.time.temporal.ChronoUnit
 
 plugins {
     alias(libs.plugins.android.application) apply false
@@ -30,14 +29,13 @@ nmcpAggregation {
         // optional: configure the name of your publication in the portal UI
         publicationName = getPublicationName()
 
-        // optional: increase the validation timeout to 30 minutes
-        validationTimeout = Duration.of(30, ChronoUnit.MINUTES)
+        // Wait until the deployment is VALIDATED (fails on FAILED or timeout)
+        validationTimeout = Duration.ofMinutes(getProperty("validationTimeoutMinutes", "30").toLong())
 
-        when (getProperty("publishingType")) {
-            "AUTOMATIC" -> {
-                // optional: disable waiting for publishing and validation, and publish immediately after upload
-                validationTimeout = Duration.ZERO
-            }
+        // AUTOMATIC: also wait until the deployment is PUBLISHED on Maven Central.
+        // Must stay unset for USER_MANAGED (NMCP rejects it).
+        if (getProperty("publishingType") == "AUTOMATIC") {
+            publishingTimeout = Duration.ofMinutes(getProperty("publishingTimeoutMinutes", "30").toLong())
         }
 
         // optional: send publications serially instead of in parallel (might be slower)
