@@ -53,11 +53,8 @@ jobs:
     timeout-minutes: 5
 
     steps:
-      - uses: actions/checkout@v6
-        with: { fetch-depth: 0 }
-
       - name: Print workflow information
-        uses: ./.github/actions/info
+        uses: raxden/android-github-actions/info@master
 
   bump:
     name: Bump modules
@@ -72,10 +69,10 @@ jobs:
           ssh-key: ${{ secrets.SSH_PRIVATE_KEY }}
           persist-credentials: true
 
-      - uses: ./.github/actions/setup
+      - uses: raxden/android-github-actions/setup@master
 
       - name: Bump versions
-        uses: ./.github/actions/bump_module_version
+        uses: raxden/android-github-actions/bump_module_version@master
         with:
           version: ${{ github.event.inputs.version }}
           modules: ${{ github.event.inputs.modules }}
@@ -97,10 +94,10 @@ jobs:
           ssh-key: ${{ secrets.SSH_PRIVATE_KEY }}
           persist-credentials: true
 
-      - uses: ./.github/actions/setup
+      - uses: raxden/android-github-actions/setup@master
 
       - name: Bump version
-        uses: ./.github/actions/bump_module_version
+        uses: raxden/android-github-actions/bump_module_version@master
         with:
           version: ${{ github.event.inputs.version }}
           modules: '["${{ env.BOM_MODULE }}"]'
