@@ -34,4 +34,5 @@ dependencies {
     implementation(libs.rootcoverage.gradlePlugin)
     implementation(libs.detekt.gradlePlugin)
     implementation(libs.ksp.gradlePlugin)
+    implementation(libs.roborazzi.gradlePlugin)
 }

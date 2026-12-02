@@ -33,6 +33,7 @@ fun AppComposeTheme(
 
 @Composable
 fun PreviewTheme(
+    modifier: Modifier = Modifier,
     colorScheme: ColorScheme = lightColorScheme(),
     content: @Composable () -> Unit,
 ) {
@@ -42,7 +43,7 @@ fun PreviewTheme(
         shapes = Shapes,
         content = {
             Column(
-                modifier = Modifier
+                modifier = modifier
                     .background(MaterialTheme.colorScheme.background),
             ) {
                 content()

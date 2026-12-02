@@ -30,6 +30,18 @@ fun DependencyHandlerScope.debugImplementationBundle(
     }
 }
 
+fun DependencyHandlerScope.testImplementationBundle(
+    dependencyNotation: Provider<ExternalModuleDependencyBundle>
+) {
+    dependencyNotation.get().forEach { dependency ->
+        if (dependency.name.contains("bom")) {
+            add("testImplementation", platform(dependency))
+        } else {
+            add("testImplementation", dependency)
+        }
+    }
+}
+
 fun DependencyHandlerScope.androidTestImplementationBundle(
     dependencyNotation: Provider<ExternalModuleDependencyBundle>
 ) {

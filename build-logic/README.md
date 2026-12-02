@@ -61,6 +61,7 @@ android-convention/
 │       ├── android-project-conventions.gradle.kts
 │       ├── extension/           # Shared Kotlin helpers
 │       │   ├── CommonExtension.kt           # android {} accessor helpers
+│       │   ├── CoverageExtension.kt         # `coverage` property / JaCoCo toggle
 │       │   ├── DependencyExtension.kt       # *Bundle dependency helpers
 │       │   ├── ProjectExtension.kt          # getProperty / signing props
 │       │   ├── URLExtension.kt              # repo download helper
@@ -68,8 +69,7 @@ android-convention/
 │       ├── model/
 │       │   └── Versions.kt      # Type-safe version-catalog keys
 │       └── task/
-│           ├── DownloadGradleDependencies.kt # Refresh build-logic from remote
-│           └── DownloadGithubActions.kt      # Sync shared GitHub Actions
+│           └── DownloadGradleDependencies.kt # Refresh build-logic from remote
 ├── gradle/
 │   └── libraries.versions.toml  # Fallback version catalog
 └── settings.gradle.kts
@@ -235,7 +235,7 @@ plugins {
 - `testInstrumentationRunner = androidx.test.runner.AndroidJUnitRunner`
 - `debug` signing config using `config/debug.keystore` (alias `androiddebugkey`)
 - `release` signing config loaded from `config/signing.release.properties`
-- `debug`: `applicationIdSuffix = ".debug"`, minify disabled, unit + Android test coverage enabled
+- `debug`: `applicationIdSuffix = ".debug"`, minify disabled, unit + Android test coverage enabled (see the `coverage` property below)
 - `release`: minify + resource shrinking enabled, proguard configured
 - Packaging excludes for common `META-INF` license/kotlin-module clashes
 - Java/Kotlin toolchain (`jvmToolchain`) set from version catalog
@@ -252,7 +252,7 @@ Extends `android-application-conventions` and adds:
 
 - Applies: `com.android.library`, `com.google.devtools.ksp`, `kotlin-parcelize`
 - `compileSdk`, `minSdk` from version catalog
-- `debug`: coverage enabled (`enableUnitTestCoverage`, `enableAndroidTestCoverage`)
+- `debug`: coverage enabled (`enableUnitTestCoverage`, `enableAndroidTestCoverage`); see the `coverage` property below
 - Java/Kotlin toolchain set from version catalog
 
 ### `android-feature-conventions`
@@ -274,9 +274,16 @@ Thin wrapper — applies `android-compose-library-conventions`. Use it for featu
 Root-project only. Configures:
 - Code coverage aggregation via [`rootcoverage`](https://github.com/NeoTech-Software/Android-Root-Coverage-Plugin) (HTML + XML reports, unit + Android test results), with sensible `excludes` for DI, generated, Compose and Android-framework classes
 - `project-report` plugin on all subprojects
-- Registers the [`downloadGradleDependencies`](#tasks), [`downloadGithubActions`](#tasks), [`downloadCheckStyles`](#tasks) and [`downloadDependencies`](#tasks) tasks
+- Registers the [`downloadGradleDependencies`](#tasks), [`downloadCheckStyles`](#tasks) and [`downloadDependencies`](#tasks) tasks
 
 > The build variant used by coverage is controlled by the `buildType` Gradle property (defaults to `debug`).
+>
+> JaCoCo instrumentation of the `debug` build type is controlled by the `coverage` Gradle property (defaults to `true`). Pass `-Pcoverage=false` to turn it off where no report is needed (for example PR CI or cache warm-up), which turns off AGP's coverage instrumentation and the JaCoCo agent on test tasks (no `.exec` output). `coverageReport` needs coverage on, so run it without the flag:
+>
+> ```bash
+> ./gradlew testDebugUnitTest -Pcoverage=false   # tests only, no coverage
+> ./gradlew testDebugUnitTest && ./gradlew coverageReport   # tests + coverage report
+> ```
 
 ---
 
@@ -313,13 +320,11 @@ Registered by `android-project-conventions` under the `dependencies` group:
 | Task | Description |
 |------|-------------|
 | `downloadGradleDependencies` | Downloads the latest `android-convention` archive into `build-logic/`, refreshing the convention plugins. |
-| `downloadGithubActions` | Downloads the shared [`android-github-actions`](https://github.com/raxden/android-github-actions) repo and syncs its contents into the host project's `.github/`. No longer needed for the composite actions: workflows reference them remotely as `raxden/android-github-actions/<name>@master`. |
 | `downloadCheckStyles` | Downloads the shared checkstyle config (`config/detekt`) from `android-convention` into the host project's `config/`. |
-| `downloadDependencies` | Runs `downloadGradleDependencies`, `downloadGithubActions` and `downloadCheckStyles` in one go. |
+| `downloadDependencies` | Runs `downloadGradleDependencies` and `downloadCheckStyles` in one go. |
 
 ```sh
 ./gradlew downloadGradleDependencies
-./gradlew downloadGithubActions
 ./gradlew downloadCheckStyles
 ./gradlew downloadDependencies   # all of the above
 ```
@@ -329,6 +334,10 @@ Registered by `android-project-conventions` under the `dependencies` group:
 > ```sh
 > ./gradlew rootCoverageReport
 > ```
+
+### Shared GitHub Actions
+
+Workflows use the shared composite actions remotely via `uses: raxden/android-github-actions/<name>@master`. Nothing is copied into the host project, so changes to the shared actions reach all repos instantly.
 
 ---
 

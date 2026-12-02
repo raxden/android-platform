@@ -102,6 +102,11 @@ Both top bars also take `windowInsets` (Material default). They expose no experi
 tags safely. Every button, icon button, `TopBar.Back` and `Header.Section` with a trailing arrow requires its click
 callback.
 
+Parameters follow the [Compose rules](https://mrmans0n.github.io/compose-rules) order: required parameters first
+(click callbacks included), then `modifier`; optional parameters follow `modifier`, and only a content slot may be
+the last parameter. Pass click callbacks by name (`onClick = { … }`) rather than as a trailing lambda.
+`Spacer.System.NavigationBars` / `StatusBar` and `PreviewTheme` also take a `modifier`.
+
 ### Icons
 
 `com.raxdenstudios.platform.ui.theme.Icons` holds the images the components use:

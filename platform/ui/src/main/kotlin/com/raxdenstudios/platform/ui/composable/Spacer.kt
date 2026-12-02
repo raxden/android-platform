@@ -93,10 +93,11 @@ object Spacer {
 
         @Composable
         fun NavigationBars(
+            modifier: Modifier = Modifier,
             background: Color = MaterialTheme.colorScheme.background,
         ) {
             Spacer(
-                modifier = Modifier
+                modifier = modifier
                     .fillMaxWidth()
                     .windowInsetsBottomHeight(WindowInsets.navigationBars)
                     .background(color = background),
@@ -105,10 +106,11 @@ object Spacer {
 
         @Composable
         fun StatusBar(
+            modifier: Modifier = Modifier,
             background: Color = MaterialTheme.colorScheme.background,
         ) {
             Spacer(
-                modifier = Modifier
+                modifier = modifier
                     .fillMaxWidth()
                     .windowInsetsTopHeight(WindowInsets.statusBars)
                     .background(color = background),

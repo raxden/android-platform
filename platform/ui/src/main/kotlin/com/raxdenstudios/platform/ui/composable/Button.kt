@@ -52,10 +52,10 @@ object Button {
     @Composable
     fun Default(
         text: StringResource,
+        onClick: () -> Unit,
         modifier: Modifier = Modifier,
         enabled: Boolean = true,
         colors: ButtonColors = ButtonDefaults.buttonColors(),
-        onClick: () -> Unit,
     ) {
         val interactionSource = remember { MutableInteractionSource() }
         Button(
@@ -73,9 +73,9 @@ object Button {
     @Composable
     fun Transparent(
         text: StringResource,
+        onClick: () -> Unit,
         modifier: Modifier = Modifier,
         enabled: Boolean = true,
-        onClick: () -> Unit,
     ) {
         val interactionSource = remember { MutableInteractionSource() }
         Button(
@@ -105,10 +105,10 @@ object Button {
     @Composable
     fun Primary(
         text: StringResource,
+        onClick: () -> Unit,
         modifier: Modifier = Modifier,
         enabled: Boolean = true,
         appearShine: Boolean = true,
-        onClick: () -> Unit,
     ) {
         val interactionSource = remember { MutableInteractionSource() }
         val shape = ButtonDefaults.shape
@@ -131,9 +131,9 @@ object Button {
     @Composable
     fun Secondary(
         text: StringResource,
+        onClick: () -> Unit,
         modifier: Modifier = Modifier,
         enabled: Boolean = true,
-        onClick: () -> Unit,
     ) {
         val interactionSource = remember { MutableInteractionSource() }
         OutlinedButton(
@@ -201,8 +201,8 @@ object Button {
     @Composable
     fun TextArrow(
         text: StringResource,
-        modifier: Modifier = Modifier,
         onClick: () -> Unit,
+        modifier: Modifier = Modifier,
     ) {
         Row(
             modifier = modifier.clickable(role = Role.Button, onClick = onClick),

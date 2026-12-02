@@ -38,11 +38,11 @@ object IconButton {
     fun Default(
         icon: ImageResource,
         contentDescription: StringResource,
+        onClick: () -> Unit,
         modifier: Modifier = Modifier,
         enabled: Boolean = true,
         contentColor: Color = MaterialTheme.colorScheme.primary,
         iconSize: Dp? = null,
-        onClick: () -> Unit,
     ) {
         FeedbackIconButton(
             icon = icon,
@@ -58,11 +58,11 @@ object IconButton {
     /** Navigates back; [icon] is the small [Icons.BackArrow] chevron unless another is given. */
     @Composable
     fun Back(
+        onClick: () -> Unit,
         modifier: Modifier = Modifier,
         icon: ImageResource = Icons.BackArrow,
         enabled: Boolean = true,
         contentColor: Color = MaterialTheme.colorScheme.primary,
-        onClick: () -> Unit,
     ) {
         Default(
             icon = icon,
@@ -77,10 +77,10 @@ object IconButton {
     /** Closes the current surface with the [Icons.Close] cross, read as "Close" by TalkBack. */
     @Composable
     fun Close(
+        onClick: () -> Unit,
         modifier: Modifier = Modifier,
         enabled: Boolean = true,
         contentColor: Color = MaterialTheme.colorScheme.primary,
-        onClick: () -> Unit,
     ) {
         Default(
             icon = Icons.Close,
@@ -95,9 +95,9 @@ object IconButton {
     /** A 36dp primary circle with the back chevron, for screens drawn under the top bar (a hero image). */
     @Composable
     fun BackCircle(
+        onClick: () -> Unit,
         modifier: Modifier = Modifier,
         enabled: Boolean = true,
-        onClick: () -> Unit,
     ) {
         FeedbackIconButton(
             icon = Icons.BackArrow,
@@ -118,9 +118,9 @@ object IconButton {
     private fun FeedbackIconButton(
         icon: ImageResource,
         contentDescription: StringResource,
-        modifier: Modifier,
         colors: IconButtonColors,
         onClick: () -> Unit,
+        modifier: Modifier = Modifier,
         enabled: Boolean = true,
         iconSize: Dp? = null,
     ) {

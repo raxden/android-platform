@@ -233,4 +233,6 @@ private fun Skeleton.Shimmer.brush(
     )
 }
 
+// Internal plumbing so one shimmer is shared through Skeleton.current / CompositionLocalProvider.
+@Suppress("CompositionLocalAllowlist")
 private val LocalSkeletonShimmer = compositionLocalOf<Skeleton.Shimmer?> { null }

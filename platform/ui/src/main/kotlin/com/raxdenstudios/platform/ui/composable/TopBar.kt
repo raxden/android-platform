@@ -28,24 +28,25 @@ object TopBar {
      * A top bar with an [IconButton.Back] tinted with [TopAppBarColors.navigationIconContentColor] (primary by
      * default).
      *
+     * @param onNavigationIconClick called when the back button is clicked.
+     * @param modifier applies to the top bar, which fills the available width.
+     * @param backButtonModifier applies to the back button only, e.g. a test tag.
      * @param title optional one-line title; the bar shows only the back button when null.
      * @param backIcon icon of the back button, the small [Icons.BackArrow] chevron by default.
      * @param colors colours of the bar; its navigation icon colour tints the back button.
      * @param windowInsets insets the bar pads itself with, [TopAppBarDefaults.windowInsets] by default.
-     * @param backButtonModifier applies to the back button only, e.g. a test tag.
-     * @param onNavigationIconClick called when the back button is clicked.
      */
     @Composable
     fun Back(
+        onNavigationIconClick: () -> Unit,
         modifier: Modifier = Modifier,
+        backButtonModifier: Modifier = Modifier,
         title: StringResource? = null,
         backIcon: ImageResource = Icons.BackArrow,
         colors: TopAppBarColors = TopAppBarDefaults.topAppBarColors(
             navigationIconContentColor = MaterialTheme.colorScheme.primary,
         ),
         windowInsets: WindowInsets = TopAppBarDefaults.windowInsets,
-        backButtonModifier: Modifier = Modifier,
-        onNavigationIconClick: () -> Unit,
     ) {
         TopAppBar(
             modifier = modifier.fillMaxWidth(),

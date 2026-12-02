@@ -86,6 +86,8 @@ class PressFeedback(
  * }
  * ```
  */
+// Public by design: apps provide it once at the theme root and Button/IconButton read it.
+@Suppress("CompositionLocalAllowlist")
 val LocalPressFeedback = staticCompositionLocalOf { PressFeedback.None }
 
 /** Whether [pressedScale] makes the element move at all. */

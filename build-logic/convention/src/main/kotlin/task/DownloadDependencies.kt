@@ -4,7 +4,7 @@ import org.gradle.api.Project
 
 /**
  * Aggregate task that refreshes every shared artifact in one run:
- * `downloadGradleDependencies`, `downloadGithubActions` and `downloadCheckStyles`.
+ * `downloadGradleDependencies` and `downloadCheckStyles`.
  *
  * Register it after the tasks it depends on.
  */
@@ -16,10 +16,9 @@ object DownloadDependencies {
     fun register(project: Project) {
         project.tasks.register(TASK_NAME) {
             group = GROUP_TASK_NAME
-            description = "Runs downloadGradleDependencies, downloadGithubActions and downloadCheckStyles."
+            description = "Runs downloadGradleDependencies and downloadCheckStyles."
             dependsOn(
                 DownloadGradleDependencies.TASK_NAME,
-                DownloadGithubActions.TASK_NAME,
                 DownloadCheckStyles.TASK_NAME,
             )
         }
