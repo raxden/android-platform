@@ -1,7 +1,6 @@
 package com.raxdenstudios.platform.ui.composable
 
 import android.annotation.SuppressLint
-import androidx.compose.material3.AlertDialog
 import androidx.compose.material3.TextButton
 import androidx.compose.runtime.Composable
 import com.raxdenstudios.commons.android.compose.model.StringResource
@@ -11,6 +10,19 @@ import com.raxdenstudios.platform.ui.theme.AppComposeTheme
 
 object Dialog {
 
+    /**
+     * Alert dialog with a title, a message, a confirm button and an optional dismiss button. Built on
+     * [EdgeToEdgeAlertDialog], so the system bar icons keep the appearance of the screen below while it is open.
+     *
+     * @param title the dialog title.
+     * @param message the dialog body.
+     * @param confirmButton label and click callback of the main button.
+     * @param onDismissRequest called on back and on a tap outside the card.
+     * @param isVisible whether the dialog is shown; `false` emits nothing.
+     * @param dismissButton label and click callback of the secondary button, if any.
+     */
+    // A modifier parameter would break callers that pass the optional parameters by position.
+    @Suppress("ModifierMissing")
     @Composable
     fun Simple(
         title: StringResource,
@@ -22,15 +34,15 @@ object Dialog {
     ) {
         if (!isVisible) return
 
-        AlertDialog(
+        EdgeToEdgeAlertDialog(
             title = { Label.HeadlineSmall(title) },
             text = { Label.BodyMedium(message) },
             onDismissRequest = onDismissRequest,
-            dismissButton = {
-                dismissButton?.let {
+            dismissButton = dismissButton?.let { (label, onClick) ->
+                {
                     TextButton(
-                        content = { Label.BodyMedium(dismissButton.first) },
-                        onClick = dismissButton.second,
+                        content = { Label.BodyMedium(label) },
+                        onClick = onClick,
                     )
                 }
             },
