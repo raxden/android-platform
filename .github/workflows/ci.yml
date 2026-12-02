@@ -36,11 +36,8 @@ jobs:
     timeout-minutes: 5
 
     steps:
-      - uses: actions/checkout@v6
-        with: { fetch-depth: 0 }
-
       - name: Print workflow information
-        uses: ./.github/actions/info
+        uses: raxden/android-github-actions/info@master
 
   computeChangedModules:
     name: Compute changed modules
@@ -53,7 +50,7 @@ jobs:
 
       - name: Compute changed modules
         id: modules
-        uses: ./.github/actions/compute_changed_modules
+        uses: raxden/android-github-actions/compute_changed_modules@master
 
   checkstyle:
     name: Check code style
@@ -64,10 +61,10 @@ jobs:
       - uses: actions/checkout@v6
         with: { fetch-depth: 0 }
 
-      - uses: ./.github/actions/setup
+      - uses: raxden/android-github-actions/setup@master
 
       - name: Run Detekt
-        uses: ./.github/actions/checkstyle
+        uses: raxden/android-github-actions/checkstyle@master
         with:
           retention-days: ${{ env.RETENTION_DAYS }}
 
@@ -90,18 +87,18 @@ jobs:
       - uses: actions/checkout@v6
         with: { fetch-depth: 0 }
 
-      - uses: ./.github/actions/setup
+      - uses: raxden/android-github-actions/setup@master
 
       - name: Assemble ${{ env.BUILD_TYPE }}
         if: matrix.task == 'build'
-        uses: ./.github/actions/assemble
+        uses: raxden/android-github-actions/assemble@master
         with:
           build-type: ${{ env.BUILD_TYPE }}
           retention-days: ${{ env.RETENTION_DAYS }}
 
       - name: Execute unit tests
         if: matrix.task == 'test'
-        uses: ./.github/actions/unit_tests
+        uses: raxden/android-github-actions/unit_tests@master
         with:
           build-type: ${{ env.BUILD_TYPE }}
           retention-days: ${{ env.RETENTION_DAYS }}

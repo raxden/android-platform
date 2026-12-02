@@ -313,7 +313,7 @@ Registered by `android-project-conventions` under the `dependencies` group:
 | Task | Description |
 |------|-------------|
 | `downloadGradleDependencies` | Downloads the latest `android-convention` archive into `build-logic/`, refreshing the convention plugins. |
-| `downloadGithubActions` | Downloads the shared [`android-github-actions`](https://github.com/raxden/android-github-actions) repo and syncs its contents into the host project's `.github/`. |
+| `downloadGithubActions` | Downloads the shared [`android-github-actions`](https://github.com/raxden/android-github-actions) repo and syncs its contents into the host project's `.github/`. No longer needed for the composite actions: workflows reference them remotely as `raxden/android-github-actions/<name>@master`. |
 | `downloadCheckStyles` | Downloads the shared checkstyle config (`config/detekt`) from `android-convention` into the host project's `config/`. |
 | `downloadDependencies` | Runs `downloadGradleDependencies`, `downloadGithubActions` and `downloadCheckStyles` in one go. |
 

@@ -94,6 +94,18 @@ Generate JaCoCo coverage reports:
 
 See [`config/`](config/) for the GitHub secrets and variables required to run these workflows.
 
+### Shared actions
+
+Workflows use the composite actions of [`raxden/android-github-actions`](https://github.com/raxden/android-github-actions)
+directly from the remote repository, pinned to `@master`
+(e.g. `uses: raxden/android-github-actions/setup@master`). Nothing is copied into this repository: there is no
+`.github/actions/` folder.
+
+> **Risk:** `@master` is a moving reference. A change merged in the shared repository reaches every repository
+> that uses it on its next run, with no review here. To test a change safely, open a draft PR in this repository
+> that points the affected `uses:` lines to a branch of the shared repository
+> (`raxden/android-github-actions/<action>@<branch>`), check the run, and switch back to `@master` before merging.
+
 ## 📄 License
 
 ```
