@@ -95,6 +95,8 @@ Package `com.raxdenstudios.platform.ui.composable`. Every text is a `StringResou
 | `Modifier.selectableTab` | Tab semantics that stay clickable while selected, so UiAutomator keeps the test tag. |
 | `EmptyState.Default` | Centred illustration (`EmptyStateDefaults.ImageSize`, 200dp, by default), bold title, description and optional tip. `tintVectors = true` tints vector images with the primary colour. |
 | `Header.Section` / `Subsection` | Section title after a double arrow, with an optional `trailing` slot, or `trailingText` + `onTrailingClick` for a `TextArrow`; primary subheader. |
+| `Dialog.Simple` | Alert dialog with a title, a message, a confirm button and an optional dismiss button; built on `EdgeToEdgeAlertDialog`. |
+| `EdgeToEdgeAlertDialog` | Material 3 `AlertDialog` (same slots) whose system bar icons keep the appearance of the screen below: dark icons over the light theme's dim instead of white. Its window spans the screen with transparent bars; the card stays centred, within the platform dialog width (320/440/580dp) and clear of the system bars and cutouts. Same parameters as `AlertDialog`, so a call migrates by renaming the function; `properties` keeps back, outside-tap and secure-flag behaviour. The caller's `modifier` is measured within the width and insets. |
 
 Both top bars also take `windowInsets` (Material default). They expose no experimental Material3 types, so callers need no `@OptIn(ExperimentalMaterial3Api::class)`.
 
