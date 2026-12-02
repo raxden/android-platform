@@ -27,6 +27,7 @@ internal class SyncNotificationTopicConcurrencyTest {
         repository = repository,
         lock = NotificationTopicLockImpl(),
         policy = NotificationTopicPolicy(prefix = "daily_"),
+        offsetShift = null,
         clockProvider = { Clock.fixed(Instant.parse("2026-01-15T12:00:00Z"), ZoneId.of(zones.removeFirst())) },
     )
 

@@ -42,12 +42,14 @@ internal class SyncNotificationTopicUseCaseImplTest {
 
     private fun useCase(
         policy: NotificationTopicPolicy? = this.policy,
+        offsetShift: NotificationTopicOffsetShift? = null,
         zone: String = "Europe/Madrid",
         instant: String = "2026-01-15T12:00:00Z",
     ) = SyncNotificationTopicUseCaseImpl(
         repository = repository,
         lock = lock,
         policy = policy,
+        offsetShift = offsetShift,
         clockProvider = { Clock.fixed(Instant.parse(instant), ZoneId.of(zone)) },
     )
 
@@ -239,6 +241,7 @@ internal class SyncNotificationTopicUseCaseImplTest {
             repository = repository,
             lock = lock,
             policy = policy,
+            offsetShift = null,
             clockProvider = { Clock.fixed(Instant.parse("2026-01-15T12:00:00Z"), ZoneId.of(zone)) },
         )
 
@@ -248,5 +251,96 @@ internal class SyncNotificationTopicUseCaseImplTest {
 
         coVerify { repository.subscribe(NotificationTopic("daily_p1")) }
         coVerify { repository.subscribe(NotificationTopic("daily_m5")) }
+    }
+
+    private fun shiftOf(
+        hours: Int,
+    ): NotificationTopicOffsetShift = mockk {
+        coEvery { shiftHours() } returns Answer.Success(hours)
+    }
+
+    @Test
+    fun `Given no offset shift When sync Then subscribes to the device offset topic`() = runTest {
+        useCase(offsetShift = null).sync()
+
+        coVerify { repository.subscribe(NotificationTopic("daily_p1")) }
+    }
+
+    @Test
+    fun `Given a zero offset shift When sync Then subscribes to the device offset topic`() = runTest {
+        useCase(offsetShift = shiftOf(0)).sync()
+
+        coVerify { repository.subscribe(NotificationTopic("daily_p1")) }
+    }
+
+    @Test
+    fun `Given an offset shift in range When sync Then adds it to the device offset`() = runTest {
+        val result = useCase(offsetShift = shiftOf(11)).sync()
+
+        val topic = NotificationTopic("daily_p12")
+        assertThat(result).isEqualTo(Answer.Success(NotificationTopicSync(topic, null, emptySet())))
+        coVerify { repository.subscribe(topic) }
+        coVerify { repository.saveTopic(topic) }
+    }
+
+    @Test
+    fun `Given an offset shift above the range When sync Then takes a day`() = runTest {
+        useCase(offsetShift = shiftOf(12), zone = "Asia/Tokyo").sync()
+
+        coVerify { repository.subscribe(NotificationTopic("daily_m3")) }
+    }
+
+    @Test
+    fun `Given an offset shift below the range When sync Then adds a day`() = runTest {
+        useCase(offsetShift = shiftOf(-1), zone = "Etc/GMT+12").sync()
+
+        coVerify { repository.subscribe(NotificationTopic("daily_p11")) }
+    }
+
+    @Test
+    fun `Given a sum at the range edges When sync Then keeps it`() = runTest {
+        useCase(offsetShift = shiftOf(1), zone = "Pacific/Tongatapu").sync()
+        useCase(offsetShift = shiftOf(-1), zone = "Pacific/Pago_Pago").sync()
+
+        coVerify { repository.subscribe(NotificationTopic("daily_p14")) }
+        coVerify { repository.subscribe(NotificationTopic("daily_m12")) }
+    }
+
+    @Test
+    fun `Given an offset shift of several days When sync Then normalises it into the range`() = runTest {
+        useCase(offsetShift = shiftOf(48 + 11)).sync()
+        useCase(offsetShift = shiftOf(-72 - 2)).sync()
+
+        coVerify { repository.subscribe(NotificationTopic("daily_p12")) }
+        coVerify { repository.subscribe(NotificationTopic("daily_m1")) }
+    }
+
+    @Test
+    fun `Given a half hour zone and a shift When sync Then rounds the device offset before shifting`() = runTest {
+        useCase(offsetShift = shiftOf(-3), zone = "Asia/Kolkata").sync()
+
+        coVerify { repository.subscribe(NotificationTopic("daily_p3")) }
+    }
+
+    @Test
+    fun `Given the offset shift cannot be read When sync Then fails without touching the topics`() = runTest {
+        val offsetShift: NotificationTopicOffsetShift = mockk {
+            coEvery { shiftHours() } returns failure
+        }
+
+        assertThat(useCase(offsetShift = offsetShift).sync()).isEqualTo(failure)
+        assertThat(lockEntered).isEqualTo(1)
+        coVerify(exactly = 0) { repository.getTopic() }
+        coVerify(exactly = 0) { repository.subscribe(any()) }
+        coVerify(exactly = 0) { repository.saveTopic(any()) }
+    }
+
+    @Test
+    fun `Given no policy and an offset shift When sync Then the shift is not read`() = runTest {
+        val offsetShift = shiftOf(3)
+
+        useCase(policy = null, offsetShift = offsetShift).sync()
+
+        coVerify(exactly = 0) { offsetShift.shiftHours() }
     }
 }
