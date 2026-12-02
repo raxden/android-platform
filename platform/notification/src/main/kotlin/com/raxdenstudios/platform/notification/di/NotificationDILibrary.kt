@@ -56,6 +56,14 @@ import com.raxdenstudios.platform.notification.di.module.NotificationDIModule
  * The `prefix` names the topics of the UTC offsets (`radio_daily_utc_p1`, `radio_daily_utc_m5`, `radio_daily_utc_0`);
  * the `legacyTopics` are the topics older app versions subscribed to, each left once.
  *
+ * To deliver the push at an hour each user picks, also bind a `NotificationTopicOffsetShift`: its shift is added to the
+ * device offset on every sync (e.g. `19 - reminderHour` when the server sends at 19:00 local). Run
+ * `notificationTopicSyncer.sync()` whenever the shift changes:
+ *
+ * ```kotlin
+ * factory<NotificationTopicOffsetShift> { ReminderHourOffsetShift(preferencesRepository = get()) }
+ * ```
+ *
  * ## Usage
  *
  * Sync the topic at the app start, from a background scope. The receiver runs the same sync on every time zone change,

@@ -20,6 +20,7 @@ notificationTopicSyncer.sync() // subscribes to e.g. "radio_daily_utc_p1"
 | **Permission state** (`NotificationPermissionState`) | What the app may do and, when it may not, what can still fix it. | `Requestable` → show your explanation, then the dialog |
 | **Topic** (`NotificationTopic`) | An FCM topic, built from a prefix and the whole-hour UTC offset (clamped to -12..+14). | `NotificationTopic.utcOffset("radio_daily_utc_", 1)` = `radio_daily_utc_p1` |
 | **Topic policy** (`NotificationTopicPolicy`) | Bound by the app: the topic prefix and the legacy topics to leave. **Without it, topic sync is disabled.** | `NotificationTopicPolicy(prefix = "radio_daily_utc_")` |
+| **Offset shift** (`NotificationTopicOffsetShift`) | Optional, bound by the app: hours added to the device offset before picking the topic, e.g. to send the push at an hour each user picks. **Without it, the device's own offset is used.** | `19 - reminderHour` → a user who wants 08:00 listens to the topic of `O + 11` |
 | **Syncer** (`NotificationTopicSyncer`) | Runs the sync, logs failures and tells the optional listener about changes. | Called at app start and by the time zone receiver |
 
 ---
@@ -55,6 +56,7 @@ Unlike `PermissionsManager` (commons-permissions), the launcher shows the dialog
 Rules:
 
 - The offset is read from `Clock.systemDefaultZone()` (taken on every sync) at the current instant, so daylight saving time counts, and rounded to the nearest whole hour (+5:30 → +6, -3:30 → -3).
+- With a bound `NotificationTopicOffsetShift`, its shift (read on every sync, under the lock) is added to the device offset clamped to -12..+14, and the sum is brought back into -12..+14 by adding or taking 24 hours; a sum already in range is kept. If the shift cannot be read, the sync fails without subscribing or saving anything. Without it, nothing changes: the device's own offset is used. See [Per-user hour](#per-user-hour-offset-shift).
 - Without a bound `NotificationTopicPolicy`, the use case fails without touching anything; the syncer and the receiver do nothing (debug log).
 - Every sync runs under one shared lock, so the app-start sync and the receiver sync never interleave.
 - If the saved topic cannot be read, the sync fails without subscribing or saving anything.
@@ -64,6 +66,34 @@ Rules:
 - FCM calls give up after the platform-core task timeout (10 s), so a sync never hangs offline.
 
 `NotificationTopicTimeZoneReceiver` is declared in this module's manifest (`TIMEZONE_CHANGED`, not exported). It runs the syncer with `goAsync` on `CoroutineScopeProvider.default` and abandons it after 8 seconds. Daylight saving transitions send no broadcast: the next process start picks them up, so until the app starts again the device keeps the topic of the previous offset.
+
+### Per-user hour (offset shift)
+
+The server sends to the topic of offset `X` when it is its target hour `T` (e.g. 19:00) at `UTC+X`. A device at offset `O` whose user wants the push at local hour `H` must listen to `X = O + (T - H)`, brought into -12..+14 by whole days. The app returns `T - H` from a `NotificationTopicOffsetShift`; the library adds the device offset and normalises:
+
+```kotlin
+internal class ReminderHourOffsetShift(
+    private val preferencesRepository: PreferencesRepository,
+) : NotificationTopicOffsetShift {
+
+    override suspend fun shiftHours(): Answer<Int, Failure> =
+        preferencesRepository.getReminderHour().then { hour -> SERVER_HOUR - hour }
+
+    private companion object {
+        const val SERVER_HOUR = 19
+    }
+}
+```
+
+| Device offset `O` | Wanted hour `H` | `O + (19 - H)` | Topic |
+|---|---|---|---|
+| +1 | 19 | +1 | `<prefix>p1` (same as no shift) |
+| +1 | 8 | +12 | `<prefix>p12` |
+| +9 | 7 | +21 | `<prefix>m3` (21 - 24) |
+| -10 | 20 | -11 | `<prefix>m11` |
+| -12 | 20 | -13 | `<prefix>p11` (-13 + 24) |
+
+The library only syncs at the app start and on time zone changes, so the app runs `notificationTopicSyncer.sync()` after the user changes the hour. Bind the shift as a `factory`, resolved on every sync; the order of the modules does not matter.
 
 ---
 
@@ -99,7 +129,7 @@ override fun onActivityCreated(activity: Activity, savedInstanceState: Bundle?) 
 }
 ```
 
-**4. Bind the topic policy** (and, optionally, a listener) in an app module. Skip this step if the app uses no topics:
+**4. Bind the topic policy** (and, optionally, a listener and an [offset shift](#per-user-hour-offset-shift)) in an app module. Skip this step if the app uses no topics:
 
 ```kotlin
 module {
@@ -113,6 +143,8 @@ module {
         val tracker: NotificationTopicTracker = get()
         NotificationTopicSyncListener { sync -> tracker.topicChanged(sync) }
     }
+    // Optional: only to send the push at an hour each user picks.
+    factory<NotificationTopicOffsetShift> { ReminderHourOffsetShift(preferencesRepository = get()) }
 }
 ```
 
@@ -164,6 +196,7 @@ Every flag lives in the module's own `SharedPreferences` file, never in the app'
 | `GetNotificationPermissionStateUseCase`, `AreNotificationsEnabledUseCase`, `WasNotificationPermissionRequestedUseCase`, `LaunchNotificationPermissionDialogUseCase` | Permission use cases |
 | `NotificationTopic` | FCM topic value class, `utcOffset(prefix, utcOffsetHours)` |
 | `NotificationTopicPolicy` | App-bound prefix and legacy topics |
+| `NotificationTopicOffsetShift` | Optional app-bound `suspend shiftHours(): Answer<Int, Failure>`, added to the device offset |
 | `NotificationTopicSync` | `topic`, `previousTopic`, `removedLegacyTopics`, `hasChanges` |
 | `SyncNotificationTopicUseCase` | One topic sync |
 | `NotificationTopicSyncer` | Sync + logging + listener, for the app start |

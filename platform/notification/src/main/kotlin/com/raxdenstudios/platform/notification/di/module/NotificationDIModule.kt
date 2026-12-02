@@ -43,7 +43,8 @@ import java.time.Clock
 /**
  * Every flag is persisted in the module's own `SharedPreferences` file ([NotificationStorage.PREFERENCES_NAME]),
  * bound under a private qualifier so it never clashes with the app's default preferences. `FirebaseMessaging` is not
- * bound in Koin either. `NotificationTopicPolicy` and `NotificationTopicSyncListener` are bound by the app, if at all.
+ * bound in Koin either. `NotificationTopicPolicy`, `NotificationTopicOffsetShift` and `NotificationTopicSyncListener`
+ * are bound by the app, if at all.
  */
 internal class NotificationDIModule : DIModule {
 
@@ -82,6 +83,7 @@ internal class NotificationDIModule : DIModule {
                 repository = get(),
                 lock = get(),
                 policy = getOrNull(),
+                offsetShift = getOrNull(),
                 clockProvider = Clock::systemDefaultZone,
             )
         }
