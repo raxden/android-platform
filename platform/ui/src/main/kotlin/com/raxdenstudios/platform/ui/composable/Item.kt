@@ -115,8 +115,8 @@ object Item {
 
         @Composable
         fun Default(
-            modifier: Modifier = Modifier,
             title: StringResource,
+            modifier: Modifier = Modifier,
             description: StringResource = StringResource.Empty,
             leadingContent: @Composable (RowScope.() -> Unit)? = null,
             trailingContent: @Composable (RowScope.() -> Unit)? = null,
@@ -141,8 +141,8 @@ object Item {
 
         @Composable
         fun Navigation(
-            modifier: Modifier = Modifier,
             title: StringResource,
+            modifier: Modifier = Modifier,
             description: StringResource = StringResource.Empty,
             selected: Boolean = false,
             onClick: () -> Unit = {},
@@ -164,8 +164,8 @@ object Item {
 
         @Composable
         fun Switch(
-            modifier: Modifier = Modifier,
             title: StringResource,
+            modifier: Modifier = Modifier,
             description: StringResource = StringResource.Empty,
             checked: Boolean = false,
             onCheckedChange: (Boolean) -> Unit = {},
@@ -180,8 +180,8 @@ object Item {
 
         @Composable
         fun RadioButton(
-            modifier: Modifier = Modifier,
             title: StringResource,
+            modifier: Modifier = Modifier,
             description: StringResource = StringResource.Empty,
             selected: Boolean = false,
             onClick: () -> Unit = {},
@@ -220,8 +220,8 @@ object Item {
 
         @Composable
         fun Checkbox(
-            modifier: Modifier = Modifier,
             title: StringResource,
+            modifier: Modifier = Modifier,
             description: StringResource = StringResource.Empty,
             checked: Boolean = false,
             onCheckedChange: (Boolean) -> Unit = {},
@@ -265,7 +265,7 @@ object Item {
 
 @DevicePreviews
 @Composable
-fun ListItemsPreview() {
+private fun ListItemsPreview() {
     AppComposeTheme {
         Column {
             Item.Card.Default(
@@ -277,32 +277,40 @@ fun ListItemsPreview() {
                 },
                 title = PlainText("Item Text"),
                 description = PlainText("Item Text description"),
-            ) {}
-            Item.Card.Navigation(title = PlainText("Item Text")) {}
+                onClick = {},
+            )
+            Item.Card.Navigation(
+                title = PlainText("Item Text"),
+                onClick = {},
+            )
             Item.Card.Switch(
                 title = PlainText("Item Text"),
                 description = PlainText(
                     "Item Description Item Description Item Description Item Description" +
                         " Item Description Item Description",
                 ),
-            ) {}
+                onCheckedChange = {},
+            )
             Item.Card.RadioButton(
                 title = PlainText("Item Text"),
                 description = PlainText(
                     "Item Description Item Description Item Description Item Description" +
                         " Item Description Item Description",
                 ),
-            ) {}
+                onClick = {},
+            )
             Item.Card.RadioButton(
                 title = PlainText("Item Text"),
-            ) {}
+                onClick = {},
+            )
             Item.Card.Checkbox(
                 title = PlainText("Item Text"),
                 description = PlainText(
                     "Item Description Item Description Item Description Item Description" +
                         " Item Description Item Description",
                 ),
-            ) {}
+                onCheckedChange = {},
+            )
         }
     }
 }

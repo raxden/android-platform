@@ -30,7 +30,7 @@ object Label {
         fontWeight: FontWeight? = null,
         minLines: Int = 1,
     ) {
-        LabelText(text, modifier, style, textAlign, maxLines, color, overflow, fontWeight, minLines)
+        LabelText(text, style, textAlign, maxLines, color, overflow, fontWeight, minLines, modifier)
     }
 
     @Composable
@@ -45,7 +45,7 @@ object Label {
         fontWeight: FontWeight? = null,
         minLines: Int = 1,
     ) {
-        LabelText(text, modifier, style, textAlign, maxLines, color, overflow, fontWeight, minLines)
+        LabelText(text, style, textAlign, maxLines, color, overflow, fontWeight, minLines, modifier)
     }
 
     @Composable
@@ -60,7 +60,7 @@ object Label {
         fontWeight: FontWeight? = null,
         minLines: Int = 1,
     ) {
-        LabelText(text, modifier, style, textAlign, maxLines, color, overflow, fontWeight, minLines)
+        LabelText(text, style, textAlign, maxLines, color, overflow, fontWeight, minLines, modifier)
     }
 
     @Composable
@@ -75,7 +75,7 @@ object Label {
         fontWeight: FontWeight? = null,
         minLines: Int = 1,
     ) {
-        LabelText(text, modifier, style, textAlign, maxLines, color, overflow, fontWeight, minLines)
+        LabelText(text, style, textAlign, maxLines, color, overflow, fontWeight, minLines, modifier)
     }
 
     @Composable
@@ -90,7 +90,7 @@ object Label {
         fontWeight: FontWeight? = null,
         minLines: Int = 1,
     ) {
-        LabelText(text, modifier, style, textAlign, maxLines, color, overflow, fontWeight, minLines)
+        LabelText(text, style, textAlign, maxLines, color, overflow, fontWeight, minLines, modifier)
     }
 
     @Composable
@@ -105,7 +105,7 @@ object Label {
         fontWeight: FontWeight? = null,
         minLines: Int = 1,
     ) {
-        LabelText(text, modifier, style, textAlign, maxLines, color, overflow, fontWeight, minLines)
+        LabelText(text, style, textAlign, maxLines, color, overflow, fontWeight, minLines, modifier)
     }
 
     @Composable
@@ -120,7 +120,7 @@ object Label {
         fontWeight: FontWeight? = null,
         minLines: Int = 1,
     ) {
-        LabelText(text, modifier, style, textAlign, maxLines, color, overflow, fontWeight, minLines)
+        LabelText(text, style, textAlign, maxLines, color, overflow, fontWeight, minLines, modifier)
     }
 
     @Composable
@@ -135,7 +135,7 @@ object Label {
         fontWeight: FontWeight? = null,
         minLines: Int = 1,
     ) {
-        LabelText(text, modifier, style, textAlign, maxLines, color, overflow, fontWeight, minLines)
+        LabelText(text, style, textAlign, maxLines, color, overflow, fontWeight, minLines, modifier)
     }
 
     @Composable
@@ -150,7 +150,7 @@ object Label {
         fontWeight: FontWeight? = null,
         minLines: Int = 1,
     ) {
-        LabelText(text, modifier, style, textAlign, maxLines, color, overflow, fontWeight, minLines)
+        LabelText(text, style, textAlign, maxLines, color, overflow, fontWeight, minLines, modifier)
     }
 
     @Composable
@@ -165,7 +165,7 @@ object Label {
         fontWeight: FontWeight? = null,
         minLines: Int = 1,
     ) {
-        LabelText(text, modifier, style, textAlign, maxLines, color, overflow, fontWeight, minLines)
+        LabelText(text, style, textAlign, maxLines, color, overflow, fontWeight, minLines, modifier)
     }
 
     @Composable
@@ -180,7 +180,7 @@ object Label {
         fontWeight: FontWeight? = null,
         minLines: Int = 1,
     ) {
-        LabelText(text, modifier, style, textAlign, maxLines, color, overflow, fontWeight, minLines)
+        LabelText(text, style, textAlign, maxLines, color, overflow, fontWeight, minLines, modifier)
     }
 
     @Composable
@@ -195,7 +195,7 @@ object Label {
         fontWeight: FontWeight? = null,
         minLines: Int = 1,
     ) {
-        LabelText(text, modifier, style, textAlign, maxLines, color, overflow, fontWeight, minLines)
+        LabelText(text, style, textAlign, maxLines, color, overflow, fontWeight, minLines, modifier)
     }
 
     @Composable
@@ -210,7 +210,7 @@ object Label {
         fontWeight: FontWeight? = null,
         minLines: Int = 1,
     ) {
-        LabelText(text, modifier, style, textAlign, maxLines, color, overflow, fontWeight, minLines)
+        LabelText(text, style, textAlign, maxLines, color, overflow, fontWeight, minLines, modifier)
     }
 
     @Composable
@@ -225,7 +225,7 @@ object Label {
         fontWeight: FontWeight? = null,
         minLines: Int = 1,
     ) {
-        LabelText(text, modifier, style, textAlign, maxLines, color, overflow, fontWeight, minLines)
+        LabelText(text, style, textAlign, maxLines, color, overflow, fontWeight, minLines, modifier)
     }
 
     @Composable
@@ -240,13 +240,12 @@ object Label {
         fontWeight: FontWeight? = null,
         minLines: Int = 1,
     ) {
-        LabelText(text, modifier, style, textAlign, maxLines, color, overflow, fontWeight, minLines)
+        LabelText(text, style, textAlign, maxLines, color, overflow, fontWeight, minLines, modifier)
     }
 
     @Composable
     private fun LabelText(
         text: StringResource,
-        modifier: Modifier,
         style: TextStyle,
         textAlign: TextAlign,
         maxLines: Int,
@@ -254,6 +253,7 @@ object Label {
         overflow: TextOverflow,
         fontWeight: FontWeight?,
         minLines: Int,
+        modifier: Modifier = Modifier,
     ) {
         Text(
             text = text.toText(),

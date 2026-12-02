@@ -22,11 +22,11 @@ object BottomSheet {
     @OptIn(ExperimentalMaterial3Api::class)
     @Composable
     fun Simple(
-        onDismissRequest: () -> Unit = {},
-        sheetState: SheetState = rememberModalBottomSheetState(skipPartiallyExpanded = true),
         title: StringResource,
         message: StringResource,
         primaryButton: Pair<StringResource, () -> Unit>,
+        onDismissRequest: () -> Unit = {},
+        sheetState: SheetState = rememberModalBottomSheetState(skipPartiallyExpanded = true),
         secondaryButton: Pair<StringResource, () -> Unit>? = null,
     ) {
         Simple(

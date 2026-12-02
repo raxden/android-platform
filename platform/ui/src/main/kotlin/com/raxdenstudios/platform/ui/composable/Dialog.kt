@@ -15,10 +15,10 @@ object Dialog {
     fun Simple(
         title: StringResource,
         message: StringResource,
-        isVisible: Boolean = true,
         confirmButton: Pair<StringResource, () -> Unit>,
-        dismissButton: Pair<StringResource, () -> Unit>? = null,
         onDismissRequest: () -> Unit,
+        isVisible: Boolean = true,
+        dismissButton: Pair<StringResource, () -> Unit>? = null,
     ) {
         if (!isVisible) return
 
@@ -47,7 +47,7 @@ object Dialog {
 @SuppressLint("VisibleForTests")
 @DevicePreviews
 @Composable
-fun ErrorDialogPreview() {
+private fun ErrorDialogPreview() {
     AppComposeTheme {
         Dialog.Simple(
             title = PlainText("Lorem Ipsum"),

@@ -23,8 +23,8 @@ object Header {
     fun Section(
         title: StringResource,
         trailingText: StringResource,
-        modifier: Modifier = Modifier,
         onTrailingClick: () -> Unit,
+        modifier: Modifier = Modifier,
     ) {
         Section(
             modifier = modifier,
@@ -87,7 +87,7 @@ object Header {
 
 @DevicePreviews
 @Composable
-internal fun HeaderPreview() {
+private fun HeaderPreview() {
     PreviewTheme {
         Header.Section(title = StringResource.PlainText("Popular"))
         Header.Section(
