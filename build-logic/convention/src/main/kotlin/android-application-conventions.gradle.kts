@@ -1,4 +1,6 @@
+import extension.disableJacocoTestAgent
 import extension.getSigningConfigProperties
+import extension.isCoverageEnabled
 import extension.libs
 import extension.versions
 
@@ -7,6 +9,10 @@ plugins {
     id("com.google.devtools.ksp")
     id("kotlin-parcelize")
 }
+
+// JaCoCo coverage for debug builds/tests; `-Pcoverage=false` turns it off (see CoverageExtension.kt)
+val coverageEnabled = isCoverageEnabled
+if (!coverageEnabled) disableJacocoTestAgent()
 
 android {
 
@@ -54,8 +60,7 @@ android {
             isMinifyEnabled = false
 
             // Tests configuration
-            enableUnitTestCoverage = true
-            enableAndroidTestCoverage = true
+            enableUnitTestCoverage = coverageEnabled
         }
         getByName("release") {
             signingConfig = signingConfigs.getByName("release")
@@ -88,10 +93,4 @@ android {
 
 kotlin {
     jvmToolchain(jdkVersion = libs.versions.jdk.asInt())
-}
-
-java {
-    toolchain {
-        languageVersion.set(JavaLanguageVersion.of(libs.versions.jdk.asInt()))
-    }
 }

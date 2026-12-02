@@ -21,5 +21,7 @@ android {
 
     dependencies {
         implementation(libs.findLibrary("kotlinx-serialization-json").get())
+        // ImmutableList/Set/Map for stable composable parameters (Compose Rules: UnstableCollections)
+        implementation(libs.findLibrary("kotlinx-collections-immutable").get())
     }
 }
