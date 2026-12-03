@@ -303,8 +303,10 @@ private class ScreenSpanningDialogNode(
         // opaque black with white icons. Drawing them transparent leaves the dim visible below. The colours are
         // ignored from API 35, where edge to edge is enforced and the bars are always transparent.
         window.addFlags(WindowManager.LayoutParams.FLAG_DRAWS_SYSTEM_BAR_BACKGROUNDS)
-        window.statusBarColor = Color.TRANSPARENT
-        window.navigationBarColor = Color.TRANSPARENT
+        if (Build.VERSION.SDK_INT < Build.VERSION_CODES.VANILLA_ICE_CREAM) {
+            window.statusBarColor = Color.TRANSPARENT
+            window.navigationBarColor = Color.TRANSPARENT
+        }
         // Compose already lays an edge-to-edge dialog into the cutout; set here too, so the window keeps covering
         // the status bar whatever the Compose version does.
         window.attributes = window.attributes.apply { layoutInDisplayCutoutMode = cutoutModeAlways() }
