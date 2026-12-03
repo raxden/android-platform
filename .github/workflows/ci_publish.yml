@@ -207,8 +207,7 @@ jobs:
       - uses: actions/checkout@v6
         with:
           fetch-depth: 0
-          ssh-key: ${{ secrets.SSH_PRIVATE_KEY }}
-          persist-credentials: true
+          persist-credentials: false
 
       - uses: raxden/android-github-actions/setup@master
 
@@ -268,8 +267,7 @@ jobs:
       - uses: actions/checkout@v6
         with:
           fetch-depth: 0
-          ssh-key: ${{ secrets.SSH_PRIVATE_KEY }}
-          persist-credentials: true
+          persist-credentials: false
 
       - uses: raxden/android-github-actions/setup@master
 
@@ -297,8 +295,7 @@ jobs:
       - uses: actions/checkout@v6
         with:
           fetch-depth: 0
-          ssh-key: ${{ secrets.SSH_PRIVATE_KEY }}
-          persist-credentials: true
+          persist-credentials: false
 
       - uses: raxden/android-github-actions/setup@master
 
