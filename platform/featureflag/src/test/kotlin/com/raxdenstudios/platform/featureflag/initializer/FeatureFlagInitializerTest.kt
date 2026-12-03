@@ -10,12 +10,15 @@ import com.raxdenstudios.platform.featureflag.domain.FetchFeatureFlagsUseCase
 import io.mockk.coEvery
 import io.mockk.coVerify
 import io.mockk.mockk
+import kotlinx.coroutines.CompletableDeferred
 import kotlinx.coroutines.ExperimentalCoroutinesApi
 import kotlinx.coroutines.test.TestScope
 import kotlinx.coroutines.test.runCurrent
 import kotlinx.coroutines.test.runTest
 import org.junit.After
 import org.junit.Assert.assertEquals
+import org.junit.Assert.assertFalse
+import org.junit.Assert.assertTrue
 import org.junit.Before
 import org.junit.Test
 import org.koin.core.context.startKoin
@@ -57,11 +60,31 @@ internal class FeatureFlagInitializerTest {
     }
 
     @Test
+    fun `Given a fetch in flight When it is created Then create returns before the fetch runs`() = runTest {
+        val release = CompletableDeferred<Answer<Unit, Failure>>()
+        var started = false
+        coEvery { fetchFeatureFlagsUseCase(any()) } coAnswers {
+            started = true
+            release.await()
+        }
+
+        createInitializer(runPending = false)
+
+        assertFalse(started)
+        coVerify(exactly = 0) { fetchFeatureFlagsUseCase(any()) }
+        runCurrent()
+        assertTrue(started)
+        coVerify(exactly = 1) { fetchFeatureFlagsUseCase(FetchFeatureFlagsUseCase.Params) }
+    }
+
+    @Test
     fun `When dependencies are requested Then DIInitializer is the only one`() {
         assertEquals(listOf(DIInitializer::class.java), FeatureFlagInitializer().dependencies())
     }
 
-    private fun TestScope.createInitializer() {
+    private fun TestScope.createInitializer(
+        runPending: Boolean = true,
+    ) {
         val scopeProvider: CoroutineScopeProvider = TestCoroutineScopeProvider(backgroundScope)
         startKoin {
             modules(
@@ -72,6 +95,6 @@ internal class FeatureFlagInitializerTest {
             )
         }
         FeatureFlagInitializer().create(context)
-        runCurrent()
+        if (runPending) runCurrent()
     }
 }
