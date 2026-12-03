@@ -6,14 +6,18 @@ import com.google.firebase.remoteconfig.FirebaseRemoteConfig
 import com.google.firebase.remoteconfig.FirebaseRemoteConfigSettings
 import com.google.firebase.remoteconfig.FirebaseRemoteConfigValue
 import com.raxdenstudios.commons.core.Answer
+import com.raxdenstudios.platform.core.domain.model.Failure
 import com.raxdenstudios.platform.featureflag.domain.model.TestFeatureFlag
+import io.mockk.CapturingSlot
 import io.mockk.every
 import io.mockk.mockk
 import io.mockk.slot
 import io.mockk.verify
 import kotlinx.coroutines.CancellationException
+import kotlinx.coroutines.Deferred
 import kotlinx.coroutines.ExperimentalCoroutinesApi
 import kotlinx.coroutines.async
+import kotlinx.coroutines.test.TestScope
 import kotlinx.coroutines.test.advanceTimeBy
 import kotlinx.coroutines.test.currentTime
 import kotlinx.coroutines.test.runCurrent
@@ -53,6 +57,25 @@ internal class FeatureFlagRemoteDataSourceImplTest {
             firstArg<OnCompleteListener<T>>().onComplete(this@completeWith)
             this@completeWith
         }
+    }
+
+    // A Task that never completes by itself: the captured listener lets a test complete it later.
+    private fun <T> Task<T>.stubPending(
+        listener: CapturingSlot<OnCompleteListener<T>> = slot(),
+    ): CapturingSlot<OnCompleteListener<T>> {
+        every { addOnCompleteListener(capture(listener)) } returns this
+        return listener
+    }
+
+    // Advances to just before the 10 seconds step timeout, then past it.
+    private fun TestScope.awaitStepTimeout(
+        fetch: Deferred<*>,
+    ) {
+        runCurrent()
+        advanceTimeBy(9_999)
+        assertFalse(fetch.isCompleted)
+        advanceTimeBy(1)
+        runCurrent()
     }
 
     private fun stubSuccessfulFetch() {
@@ -340,5 +363,173 @@ internal class FeatureFlagRemoteDataSourceImplTest {
             assertEquals(3_500L, currentTime)
             assertEquals(Answer.Success(true), dataSource.isEnabled(TestFeatureFlag.PODCASTS))
             assertEquals(3_500L, currentTime)
+        }
+
+    @Test
+    fun `Given the fetch completes at 9_999 ms When fetchAndActivate Then returns success and the activated value`() =
+        runTest {
+            stubSuccessfulFetch()
+            stubValue(asBoolean = true)
+            val listener = fetchTask.stubPending()
+            every { fetchTask.isSuccessful } returns true
+            every { fetchTask.isCanceled } returns false
+            every { fetchTask.result } returns true
+            val fetch = async { dataSource.fetchAndActivate() }
+            runCurrent()
+            advanceTimeBy(9_999)
+            assertFalse(fetch.isCompleted)
+
+            listener.captured.onComplete(fetchTask)
+            runCurrent()
+
+            assertEquals(Answer.Success(Unit), fetch.await())
+            assertEquals(Answer.Success(true), dataSource.isEnabled(TestFeatureFlag.PODCASTS))
+            assertEquals(9_999L, currentTime)
+        }
+
+    @Test
+    fun `Given the fetch never completes When fetchAndActivate Then fails exactly at 10 seconds without throwing`() =
+        runTest {
+            stubSuccessfulFetch()
+            fetchTask.stubPending()
+            val fetch = async { dataSource.fetchAndActivate() }
+
+            awaitStepTimeout(fetch)
+
+            assertEquals(
+                Answer.Failure(Failure.Unknown("Error fetching feature flags: timed out after 10s")),
+                fetch.await(),
+            )
+            assertEquals(10_000L, currentTime)
+        }
+
+    @Test
+    fun `Given the fetch timed out and a static source When isEnabled Then returns the default without waiting`() =
+        runTest {
+            stubSuccessfulFetch()
+            fetchTask.stubPending()
+            stubValue(source = FirebaseRemoteConfig.VALUE_SOURCE_STATIC, asBoolean = true)
+            val fetch = async { dataSource.fetchAndActivate() }
+            advanceTimeBy(10.seconds)
+            runCurrent()
+            assertTrue(fetch.await() is Answer.Failure)
+
+            val result = dataSource.isEnabled(TestFeatureFlag.PODCASTS)
+
+            assertEquals(Answer.Success(TestFeatureFlag.PODCASTS.defaultValue), result)
+            assertEquals(10_000L, currentTime)
+        }
+
+    @Test
+    fun `Given the fetch timed out and a remote value When isEnabled Then returns the last activated value at once`() =
+        runTest {
+            stubSuccessfulFetch()
+            fetchTask.stubPending()
+            stubValue(source = FirebaseRemoteConfig.VALUE_SOURCE_REMOTE, asBoolean = true)
+            val fetch = async { dataSource.fetchAndActivate() }
+            advanceTimeBy(10.seconds)
+            runCurrent()
+            assertTrue(fetch.await() is Answer.Failure)
+
+            val result = dataSource.isEnabled(TestFeatureFlag.PODCASTS)
+
+            assertEquals(Answer.Success(true), result)
+            assertEquals(10_000L, currentTime)
+        }
+
+    @Test
+    fun `Given the fetch hangs When a read starts Then it completes at 2 seconds with the default`() = runTest {
+        stubSuccessfulFetch()
+        fetchTask.stubPending()
+        stubValue(source = FirebaseRemoteConfig.VALUE_SOURCE_STATIC, asBoolean = true)
+        val fetch = async { dataSource.fetchAndActivate() }
+        runCurrent()
+
+        val read = async { dataSource.isEnabled(TestFeatureFlag.PODCASTS) }
+        runCurrent()
+        advanceTimeBy(1.999.seconds)
+        assertFalse(read.isCompleted)
+        advanceTimeBy(1)
+        runCurrent()
+
+        assertEquals(Answer.Success(TestFeatureFlag.PODCASTS.defaultValue), read.await())
+        assertEquals(2_000L, currentTime)
+        assertFalse(fetch.isCompleted)
+    }
+
+    @Test
+    fun `Given the fetch is cancelled mid-way When fetchAndActivate Then it propagates and a read does not wait`() =
+        runTest {
+            stubSuccessfulFetch()
+            fetchTask.stubPending()
+            stubValue(asBoolean = true)
+            val fetch = async { dataSource.fetchAndActivate() }
+            runCurrent()
+            advanceTimeBy(3.seconds)
+
+            fetch.cancel()
+            runCurrent()
+
+            assertTrue(fetch.getCompletionExceptionOrNull() is CancellationException)
+            assertEquals(Answer.Success(true), dataSource.isEnabled(TestFeatureFlag.PODCASTS))
+            assertEquals(3_000L, currentTime)
+        }
+
+    @Test
+    fun `Given the defaults step hangs When fetchAndActivate Then fails at 10 seconds and does not fetch`() = runTest {
+        stubSuccessfulFetch()
+        defaultsTask.stubPending()
+        val fetch = async { dataSource.fetchAndActivate() }
+
+        awaitStepTimeout(fetch)
+
+        assertEquals(
+            Answer.Failure(Failure.Unknown("Error setting feature flag defaults: timed out after 10s")),
+            fetch.await(),
+        )
+        assertEquals(10_000L, currentTime)
+        verify(exactly = 0) { remoteConfig.setConfigSettingsAsync(any()) }
+        verify(exactly = 0) { remoteConfig.fetchAndActivate() }
+    }
+
+    @Test
+    fun `Given the settings step hangs When fetchAndActivate Then fails at 10 seconds and does not fetch`() = runTest {
+        stubSuccessfulFetch()
+        settingsTask.stubPending()
+        val fetch = async { dataSource.fetchAndActivate() }
+
+        awaitStepTimeout(fetch)
+
+        assertEquals(
+            Answer.Failure(Failure.Unknown("Error configuring feature flags: timed out after 10s")),
+            fetch.await(),
+        )
+        assertEquals(10_000L, currentTime)
+        verify(exactly = 1) { remoteConfig.setConfigSettingsAsync(any()) }
+        verify(exactly = 0) { remoteConfig.fetchAndActivate() }
+    }
+
+    @Test
+    fun `Given the defaults complete at 9_9 s and the fetch hangs When fetchAndActivate Then fails at 19_9 s`() =
+        runTest {
+            stubSuccessfulFetch()
+            val listener = defaultsTask.stubPending()
+            fetchTask.stubPending()
+            val fetch = async { dataSource.fetchAndActivate() }
+            runCurrent()
+            advanceTimeBy(9_900)
+
+            listener.captured.onComplete(defaultsTask)
+            runCurrent()
+            advanceTimeBy(9_999)
+            assertFalse(fetch.isCompleted)
+            advanceTimeBy(1)
+            runCurrent()
+
+            assertEquals(
+                Answer.Failure(Failure.Unknown("Error fetching feature flags: timed out after 10s")),
+                fetch.await(),
+            )
+            assertEquals(19_900L, currentTime)
         }
 }
