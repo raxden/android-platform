@@ -10,11 +10,13 @@ import androidx.compose.material3.lightColorScheme
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.SideEffect
 import androidx.compose.ui.Modifier
-import androidx.compose.ui.graphics.Color
-import androidx.compose.ui.graphics.toArgb
 import androidx.compose.ui.platform.LocalView
 import androidx.core.view.WindowCompat
 
+/**
+ * App theme. Sets the system bar icon appearance from [darkTheme]; the host activity must call
+ * `enableEdgeToEdge()` so the bars are transparent below API 35 too.
+ */
 @Composable
 fun AppComposeTheme(
     colorScheme: ColorScheme = lightColorScheme(),
@@ -60,7 +62,6 @@ private fun SetSystemBarsTheme(
     if (!view.isInEditMode) {
         SideEffect {
             val window = (view.context as Activity).window
-            window.statusBarColor = Color.Transparent.toArgb()
             // Both bars follow the app theme, which can differ from the system one: a light
             // navigation bar in a dark theme gets a white contrast scrim with 3-button navigation.
             WindowCompat.getInsetsController(window, view).apply {
