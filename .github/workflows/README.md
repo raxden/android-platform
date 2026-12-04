@@ -15,7 +15,7 @@ All items are set under **Settings → Secrets and variables → Actions** of th
 | `SIGNING_KEY` | Secret | `ci_publish.yml` |
 | `SIGNING_KEY_ID` | Secret | `ci_publish.yml` |
 | `SIGNING_PASSWORD` | Secret | `ci_publish.yml` |
-| `SSH_PRIVATE_KEY` | Secret | `ci_publish.yml`, `ci_bump.yml` |
+| `SSH_PRIVATE_KEY` | Secret | `ci_publish.yml` (`bump` and `bump-bom` jobs only), `ci_bump.yml` |
 | `CODECOV_TOKEN` | Secret | `ci_reports.yml` |
 | `CI_GIT_USER_NAME` | Variable | `ci_publish.yml`, `ci_bump.yml` |
 | `CI_GIT_USER_EMAIL` | Variable | `ci_publish.yml`, `ci_bump.yml` |
