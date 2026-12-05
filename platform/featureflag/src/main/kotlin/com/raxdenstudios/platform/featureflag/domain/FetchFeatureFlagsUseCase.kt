@@ -7,7 +7,8 @@ import com.raxdenstudios.platform.featureflag.data.repository.FeatureFlagReposit
 
 /**
  * Fetches the remote values of every registered
- * [com.raxdenstudios.platform.featureflag.domain.model.FeatureFlag] and activates them. Meant to run
+ * [com.raxdenstudios.platform.featureflag.domain.model.FeatureFlag] and
+ * [com.raxdenstudios.platform.featureflag.domain.model.RemoteParam] and activates them. Meant to run
  * once per process, at app start; reads made meanwhile wait for it at most 2 s.
  *
  * Each step (setting the defaults, applying the settings and the fetch) has its own 10 s timeout, so a
@@ -15,7 +16,7 @@ import com.raxdenstudios.platform.featureflag.data.repository.FeatureFlagReposit
  *
  * The result is `Answer.Success` once the values are activated and `Answer.Failure` when setting the
  * defaults, the settings or the fetch fails (for example offline or after a step's timeout). A failure
- * is not fatal: reads keep answering the last activated values or the flag defaults, and a later
+ * is not fatal: reads keep answering the last activated values or the flag and param defaults, and a later
  * process start fetches again.
  *
  * ```kotlin

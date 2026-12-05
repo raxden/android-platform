@@ -7,6 +7,7 @@ import com.raxdenstudios.platform.featureflag.data.datasource.remote.FeatureFlag
 import com.raxdenstudios.platform.featureflag.data.repository.FeatureFlagRepository
 import com.raxdenstudios.platform.featureflag.data.repository.FeatureFlagRepositoryImpl
 import com.raxdenstudios.platform.featureflag.domain.model.FeatureFlag
+import com.raxdenstudios.platform.featureflag.domain.model.RemoteParam
 import org.koin.core.module.Module
 import org.koin.core.module.dsl.factoryOf
 import org.koin.dsl.bind
@@ -20,6 +21,7 @@ import kotlin.time.Duration
 internal class FeatureFlagDataDIModule(
     private val flags: List<FeatureFlag>,
     private val minimumFetchInterval: Duration,
+    private val params: List<RemoteParam<*>>,
 ) : DIModule {
 
     override fun get(): Module = module {
@@ -28,6 +30,7 @@ internal class FeatureFlagDataDIModule(
                 remoteConfig = FirebaseRemoteConfig.getInstance(),
                 flags = flags,
                 minimumFetchInterval = minimumFetchInterval,
+                params = params,
             )
         }
         factoryOf(::FeatureFlagRepositoryImpl) bind FeatureFlagRepository::class
