@@ -4,6 +4,7 @@ import com.raxdenstudios.commons.core.Answer
 import com.raxdenstudios.platform.core.domain.model.Failure
 import com.raxdenstudios.platform.featureflag.data.datasource.remote.FeatureFlagRemoteDataSource
 import com.raxdenstudios.platform.featureflag.domain.model.TestFeatureFlag
+import com.raxdenstudios.platform.featureflag.domain.model.TestLongParam
 import io.mockk.coEvery
 import io.mockk.coVerify
 import io.mockk.mockk
@@ -46,5 +47,21 @@ internal class FeatureFlagRepositoryImplTest {
         coEvery { remoteDataSource.isEnabled(any()) } returns failure
 
         assertEquals(failure, repository.isEnabled(TestFeatureFlag.PODCASTS))
+    }
+
+    @Test
+    fun `Given the data source answers a value When getParam Then delegates and returns it`() = runTest {
+        coEvery { remoteDataSource.getParam(TestLongParam.COINS_PER_PUZZLE) } returns Answer.Success(7L)
+
+        assertEquals(Answer.Success(7L), repository.getParam(TestLongParam.COINS_PER_PUZZLE))
+        coVerify(exactly = 1) { remoteDataSource.getParam(TestLongParam.COINS_PER_PUZZLE) }
+    }
+
+    @Test
+    fun `Given the data source fails When getParam Then returns the same failure`() = runTest {
+        val failure = Answer.Failure(mockk<Failure>())
+        coEvery { remoteDataSource.getParam(TestLongParam.COINS_PER_PUZZLE) } returns failure
+
+        assertEquals(failure, repository.getParam(TestLongParam.COINS_PER_PUZZLE))
     }
 }
