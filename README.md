@@ -127,8 +127,8 @@ GitHub secrets and variables used by `ci_publish.yml`:
 
 | Kind | Name | Used for |
 |---|---|---|
-| Secret | `R2_ACCESS_KEY_ID`, `R2_SECRET_ACCESS_KEY` | R2 API token (Object Read & Write, scoped to the bucket) |
-| Variable | `R2_ACCOUNT_ID`, `R2_BUCKET` | R2 S3 endpoint and bucket (`raxdenstudios-maven`) |
+| Secret | `CLOUDFLARE_R2_ACCESS_KEY_ID`, `CLOUDFLARE_R2_SECRET_ACCESS_KEY` | R2 API token (Object Read & Write, scoped to the bucket) |
+| Variable | `CLOUDFLARE_R2_ACCOUNT_ID`, `CLOUDFLARE_R2_BUCKET` | R2 S3 endpoint and bucket (`raxdenstudios-maven`) |
 | Secret | `SIGNING_KEY`, `SIGNING_KEY_ID`, `SIGNING_PASSWORD` | GPG signing of the artifacts |
 | Secret | `SSH_PRIVATE_KEY` | Deploy key used to push the bump commits and the tag |
 | Variable | `CI_GIT_USER_NAME`, `CI_GIT_USER_EMAIL` | Author of the bump commits |

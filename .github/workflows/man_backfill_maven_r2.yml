@@ -32,7 +32,7 @@ jobs:
         uses: raxden/android-github-actions/backfill_maven_r2@master
         with:
           dry-run: ${{ github.event.inputs.dry-run }}
-          bucket: ${{ vars.R2_BUCKET }}
-          account-id: ${{ vars.R2_ACCOUNT_ID }}
-          access-key-id: ${{ secrets.R2_ACCESS_KEY_ID }}
-          secret-access-key: ${{ secrets.R2_SECRET_ACCESS_KEY }}
+          bucket: ${{ vars.CLOUDFLARE_R2_BUCKET }}
+          account-id: ${{ vars.CLOUDFLARE_R2_ACCOUNT_ID }}
+          access-key-id: ${{ secrets.CLOUDFLARE_R2_ACCESS_KEY_ID }}
+          secret-access-key: ${{ secrets.CLOUDFLARE_R2_SECRET_ACCESS_KEY }}
