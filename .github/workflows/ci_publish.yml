@@ -27,10 +27,17 @@ on:
         required: false
         default: 'Release'
 
-      publication-type:
-        description: 'Central Portal publication type (USER_MANAGED or AUTOMATIC)'
-        required: false
-        default: 'USER_MANAGED'
+      module-bump:
+        description: 'Version bump for the library modules: auto (from the PR title: [Major] major, [Feature] minor, otherwise patch), none (publish the current version), patch, minor or major'
+        type: choice
+        options: [ auto, none, patch, minor, major ]
+        default: auto
+
+      bom-bump:
+        description: 'Version bump for the BOM: auto (from the PR title), none (publish the current version), patch, minor or major'
+        type: choice
+        options: [ auto, none, patch, minor, major ]
+        default: auto
 
 run-name: "Publish · ${{ github.ref_name }}"
 
@@ -54,8 +61,6 @@ env:
   RETENTION_DAYS: 1
   # Build type
   BUILD_TYPE: ${{ github.event.inputs.build-type || 'Release' }}
-  # Publishing type for Central Portal (USER_MANAGED or AUTOMATIC)
-  PUBLICATION_TYPE: ${{ github.event.inputs.publication-type || 'AUTOMATIC' }}
   # BOM module name (used for version bumping)
   BOM_MODULE: ${{ github.event.inputs.bom-module || ':bom' }}
 
@@ -167,12 +172,12 @@ jobs:
         with:
           retention-days: ${{ env.RETENTION_DAYS }}
 
-  bump:
-    name: Bump libraries version
+  release:
+    name: Release libraries
     needs: [ verify, computeChangedModules ]
     if: ${{ needs.computeChangedModules.outputs.hasModules == 'true' }}
     runs-on: ubuntu-latest
-    timeout-minutes: 10
+    timeout-minutes: 90
 
     steps:
       - uses: actions/checkout@v6
@@ -187,119 +192,127 @@ jobs:
         id: pr_info
         uses: raxden/android-github-actions/pr_info@master
 
-      - name: Bump version
+      # auto = bump inferred from the PR title ([Feature] Minor: ... -> minor). On push both are auto.
+      - name: Resolve bump types
+        id: bump
+        shell: bash
+        env:
+          INPUT_MODULE_BUMP: ${{ github.event.inputs.module-bump || 'auto' }}
+          INPUT_BOM_BUMP: ${{ github.event.inputs.bom-bump || 'auto' }}
+          AUTO_BUMP: ${{ steps.pr_info.outputs.bump }}
+        run: |
+          set -euo pipefail
+
+          resolve() {
+            case "$1" in
+              auto) echo "$AUTO_BUMP" ;;
+              none | patch | minor | major) echo "$1" ;;
+              *) echo "::error::Invalid bump '$1'" >&2; exit 1 ;;
+            esac
+          }
+
+          module_bump="$(resolve "$INPUT_MODULE_BUMP")"
+          bom_bump="$(resolve "$INPUT_BOM_BUMP")"
+          echo "module=$module_bump" >> "$GITHUB_OUTPUT"
+          echo "bom=$bom_bump" >> "$GITHUB_OUTPUT"
+          echo "Bump: modules=$module_bump, BOM=$bom_bump"
+
+      # Bumps are committed locally only: they are pushed after a successful publication.
+      - name: Bump libraries version
+        id: bump_modules
+        if: ${{ steps.bump.outputs.module != 'none' && needs.computeChangedModules.outputs.modules != '[]' }}
         uses: raxden/android-github-actions/bump_module_version@master
         with:
-          version: ${{ steps.pr_info.outputs.bump }}
+          version: ${{ steps.bump.outputs.module }}
           modules: ${{ needs.computeChangedModules.outputs.modules }}
+          push: 'false'
           git-branch: ${{ github.ref_name }}
           git-user-name: ${{ vars.CI_GIT_USER_NAME }}
           git-user-email: ${{ vars.CI_GIT_USER_EMAIL }}
-
-  publish-libraries:
-    name: Publish libraries to Central
-    needs: [ bump, computeChangedModules ]
-    if: ${{ needs.computeChangedModules.outputs.hasModules == 'true' }}
-    runs-on: ubuntu-latest
-    timeout-minutes: 75
-
-    steps:
-      - uses: actions/checkout@v6
-        with:
-          fetch-depth: 0
-          persist-credentials: false
-
-      - uses: raxden/android-github-actions/setup@master
-
-      - uses: raxden/android-github-actions/git_sync@master
-
-      - name: Publish libraries only
-        uses: raxden/android-github-actions/publish@master
-        with:
-          modules: ${{ needs.computeChangedModules.outputs.modules }}
-          publishing-type: ${{ env.PUBLICATION_TYPE }}
-          username: ${{ secrets.CENTRAL_PORTAL_USERNAME }}
-          password: ${{ secrets.CENTRAL_PORTAL_PASSWORD }}
-          signing-key: ${{ secrets.SIGNING_KEY }}
-          signing-key-id: ${{ secrets.SIGNING_KEY_ID }}
-          signing-password: ${{ secrets.SIGNING_PASSWORD }}
-
-  bump-bom:
-    name: Bump BOM version
-    needs: [ publish-libraries ]
-    if: ${{ needs.computeChangedModules.outputs.hasModules == 'true' }}
-    runs-on: ubuntu-latest
-    timeout-minutes: 10
-
-    steps:
-      - uses: actions/checkout@v6
-        with:
-          fetch-depth: 0
-          ssh-key: ${{ secrets.SSH_PRIVATE_KEY }}
-          persist-credentials: true
-
-      - uses: raxden/android-github-actions/setup@master
-
-      - uses: raxden/android-github-actions/git_sync@master
-
-      - name: Get PR info
-        id: pr_info
-        uses: raxden/android-github-actions/pr_info@master
 
       - name: Bump BOM version
+        id: bump_bom
+        if: ${{ steps.bump.outputs.bom != 'none' }}
         uses: raxden/android-github-actions/bump_module_version@master
         with:
-          version: ${{ steps.pr_info.outputs.bump }}
+          version: ${{ steps.bump.outputs.bom }}
           modules: '["${{ env.BOM_MODULE }}"]'
-          git-create-tag: true
+          push: 'false'
           git-branch: ${{ github.ref_name }}
           git-user-name: ${{ vars.CI_GIT_USER_NAME }}
           git-user-email: ${{ vars.CI_GIT_USER_EMAIL }}
 
-  publish-bom:
-    name: Publish BOM to Central
-    needs: [ bump-bom, computeChangedModules ]
-    if: ${{ needs.computeChangedModules.outputs.hasModules == 'true' }}
-    runs-on: ubuntu-latest
-    timeout-minutes: 75
-
-    steps:
-      - uses: actions/checkout@v6
+      # Versions are immutable on the Maven repo: the run fails before uploading anything
+      # when a version is already published.
+      - name: Publish to Maven repo (R2)
+        uses: raxden/android-github-actions/publish_maven_r2@master
         with:
-          fetch-depth: 0
-          persist-credentials: false
-
-      - uses: raxden/android-github-actions/setup@master
-
-      - uses: raxden/android-github-actions/git_sync@master
-
-      - name: Publish BOM
-        uses: raxden/android-github-actions/publish@master
-        with:
-          modules: '["${{ env.BOM_MODULE }}"]'
-          publishing-type: ${{ env.PUBLICATION_TYPE }}
-          username: ${{ secrets.CENTRAL_PORTAL_USERNAME }}
-          password: ${{ secrets.CENTRAL_PORTAL_PASSWORD }}
+          modules: ${{ needs.computeChangedModules.outputs.modulesWithBom }}
+          bom-module: ${{ env.BOM_MODULE }}
+          bucket: ${{ vars.R2_BUCKET }}
+          account-id: ${{ vars.R2_ACCOUNT_ID }}
+          access-key-id: ${{ secrets.R2_ACCESS_KEY_ID }}
+          secret-access-key: ${{ secrets.R2_SECRET_ACCESS_KEY }}
           signing-key: ${{ secrets.SIGNING_KEY }}
           signing-key-id: ${{ secrets.SIGNING_KEY_ID }}
           signing-password: ${{ secrets.SIGNING_PASSWORD }}
 
-  update-convention:
-    name: Update android-convention dependencies
-    needs: [ publish-bom ]
-    if: ${{ needs.computeChangedModules.outputs.hasModules == 'true' }}
-    runs-on: ubuntu-latest
-    timeout-minutes: 10
+      # Only after a successful publication: push the bump commits and the BOM tag atomically,
+      # so master never carries bumped versions that were not published.
+      - name: Push bump commits and BOM tag
+        if: ${{ steps.bump_modules.outputs.committed == 'true' || steps.bump_bom.outputs.committed == 'true' }}
+        shell: bash
+        env:
+          GIT_BRANCH: ${{ github.ref_name }}
+          GIT_USER_NAME: ${{ vars.CI_GIT_USER_NAME }}
+          GIT_USER_EMAIL: ${{ vars.CI_GIT_USER_EMAIL }}
+          BOM_COMMITTED: ${{ steps.bump_bom.outputs.committed }}
+          BOM_VERSION: ${{ steps.bump_bom.outputs.new-version }}
+        run: |
+          set -euo pipefail
+          git config user.name "$GIT_USER_NAME"
+          git config user.email "$GIT_USER_EMAIL"
 
-    steps:
-      - uses: actions/checkout@v6
-        with:
-          fetch-depth: 0
-          persist-credentials: false
+          tag=""
+          subject=""
+          if [[ "$BOM_COMMITTED" == "true" ]]; then
+            if [[ ! "$BOM_VERSION" =~ ^[0-9A-Za-z._-]+$ ]]; then
+              echo "::error::Unexpected BOM version for tag: $BOM_VERSION"
+              exit 1
+            fi
+            tag="$BOM_VERSION"
+            subject="Bump $BOM_MODULE version to $tag [skip ci]"
+          fi
 
-      - uses: raxden/android-github-actions/setup@master
+          max_attempts=5
+          for attempt in $(seq 1 "$max_attempts"); do
+            git pull --rebase origin "$GIT_BRANCH"
 
-      - uses: raxden/android-github-actions/git_sync@master
+            refs=()
+            if [[ -n "$tag" ]]; then
+              if git ls-remote --exit-code --tags origin "refs/tags/${tag}" > /dev/null 2>&1; then
+                echo "::error::Tag ${tag} already exists on origin; refusing to move it"
+                exit 1
+              fi
+              sha="$(git log -n 1 --format=%H --fixed-strings --grep="$subject" HEAD)"
+              if [[ -z "$sha" ]]; then
+                echo "::error::BOM bump commit not found for tag ${tag}"
+                exit 1
+              fi
+              git tag -f -a "$tag" -m "$subject" "$sha"
+              refs+=("refs/tags/${tag}")
+            fi
+
+            if git push --atomic origin "HEAD:refs/heads/${GIT_BRANCH}" ${refs[@]+"${refs[@]}"}; then
+              exit 0
+            fi
+
+            echo "::warning::Push rejected (attempt ${attempt}/${max_attempts}); retrying after rebase"
+            sleep $((attempt * 3))
+          done
+
+          echo "::error::Could not push after ${max_attempts} attempts"
+          exit 1
 
       - name: Get BOM version
         id: bom_version

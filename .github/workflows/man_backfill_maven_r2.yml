@@ -1,0 +1,38 @@
+# TEMPORARY: one-off migration of every com.raxdenstudios artifact from Maven Central to the
+# Maven repo on Cloudflare R2. Remove this workflow after the migration is done.
+
+name: Manual Backfill Maven R2
+
+on:
+  workflow_dispatch:
+    inputs:
+      dry-run:
+        description: 'Only crawl and report what would be uploaded (no R2 credentials used, nothing uploaded)'
+        type: boolean
+        required: false
+        default: true
+
+run-name: "Backfill Maven R2 · dry-run=${{ github.event.inputs.dry-run }}"
+
+concurrency:
+  group: ${{ github.workflow }}
+  cancel-in-progress: false
+
+permissions:
+  contents: read
+
+jobs:
+  backfill:
+    name: Backfill Maven Central to R2
+    runs-on: ubuntu-latest
+    timeout-minutes: 180
+
+    steps:
+      - name: Backfill
+        uses: raxden/android-github-actions/backfill_maven_r2@master
+        with:
+          dry-run: ${{ github.event.inputs.dry-run }}
+          bucket: ${{ vars.R2_BUCKET }}
+          account-id: ${{ vars.R2_ACCOUNT_ID }}
+          access-key-id: ${{ secrets.R2_ACCESS_KEY_ID }}
+          secret-access-key: ${{ secrets.R2_SECRET_ACCESS_KEY }}
