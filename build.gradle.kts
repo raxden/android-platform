@@ -3,6 +3,7 @@ import extension.getLibraryArtifactIds
 import extension.getProperty
 import extension.getPublicationName
 import java.time.Duration
+import org.gradle.api.publish.PublishingExtension
 
 plugins {
     alias(libs.plugins.android.application) apply false
@@ -57,7 +58,19 @@ dependencies {
 
 subprojects {
     apply(plugin = "com.adarshr.test-logger")
-    pluginManager.withPlugin("maven-publish") { apply(plugin = "com.gradleup.nmcp") }
+    pluginManager.withPlugin("maven-publish") {
+        apply(plugin = "com.gradleup.nmcp")
+
+        extensions.configure<PublishingExtension> {
+            repositories {
+                // Local repo consumed by the publish_maven_r2 action (uploads to maven.raxdenstudios.com)
+                maven {
+                    name = "staging"
+                    url = uri(rootProject.layout.buildDirectory.dir("staging-repo"))
+                }
+            }
+        }
+    }
 
     group = "com.raxdenstudios"
 

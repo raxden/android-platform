@@ -69,6 +69,29 @@ dependencies {
 }
 ```
 
+## 📦 Publishing and using the libraries
+
+Artifacts are published to our own Maven repository, `https://maven.raxdenstudios.com` (Cloudflare R2). Add it to the consumer's `settings.gradle.kts`:
+
+```kotlin
+dependencyResolutionManagement {
+    repositories {
+        // RaxdenStudios libraries are published to our own Maven repo (Cloudflare R2).
+        // Maven Central stays as a fallback for versions published there before the migration.
+        maven("https://maven.raxdenstudios.com") {
+            name = "raxdenstudios"
+            content { includeGroup("com.raxdenstudios") }
+        }
+        google()
+        mavenCentral()
+    }
+}
+```
+
+- Published versions are immutable: a version is never overwritten, a fix ships as a new version.
+- Older versions remain available on Maven Central (see the badges above).
+- To check a publication locally, run `./gradlew <module>:publishAllPublicationsToStagingRepository` (for example `./gradlew :bom:publishAllPublicationsToStagingRepository`). The artifacts are written to `build/staging-repo`.
+
 ## 🧪 Testing
 
 Run unit tests:

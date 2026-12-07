@@ -37,6 +37,13 @@ dependencyResolutionManagement {
      */
     repositoriesMode.set(RepositoriesMode.FAIL_ON_PROJECT_REPOS)
     repositories {
+        // RaxdenStudios libraries are published to our own Maven repo (Cloudflare R2).
+        // Maven Central stays as a fallback for versions published there before the migration.
+        maven("https://maven.raxdenstudios.com") {
+            name = "raxdenstudios"
+            content { includeGroup("com.raxdenstudios") }
+        }
+
         google()
         mavenCentral()
         // Avoid mavenLocal in CI to keep builds reproducible
