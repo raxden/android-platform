@@ -7,7 +7,11 @@ import com.google.firebase.remoteconfig.FirebaseRemoteConfigSettings
 import com.google.firebase.remoteconfig.FirebaseRemoteConfigValue
 import com.raxdenstudios.commons.core.Answer
 import com.raxdenstudios.platform.core.domain.model.Failure
+import com.raxdenstudios.platform.featureflag.domain.model.RemoteParam
+import com.raxdenstudios.platform.featureflag.domain.model.TestDoubleParam
 import com.raxdenstudios.platform.featureflag.domain.model.TestFeatureFlag
+import com.raxdenstudios.platform.featureflag.domain.model.TestLongParam
+import com.raxdenstudios.platform.featureflag.domain.model.TestStringParam
 import io.mockk.CapturingSlot
 import io.mockk.every
 import io.mockk.mockk
@@ -43,6 +47,7 @@ internal class FeatureFlagRemoteDataSourceImplTest {
         remoteConfig = remoteConfig,
         flags = TestFeatureFlag.entries,
         minimumFetchInterval = 1.hours,
+        params = TEST_PARAMS,
     )
 
     private fun <T> Task<T>.completeWith(
@@ -104,13 +109,18 @@ internal class FeatureFlagRemoteDataSourceImplTest {
     }
 
     @Test
-    fun `Given every step succeeds When fetchAndActivate Then defaults contain every registered flag`() = runTest {
-        stubSuccessfulFetch()
+    fun `Given every step succeeds When fetchAndActivate Then defaults contain every registered flag and param`() =
+        runTest {
+            stubSuccessfulFetch()
 
-        dataSource.fetchAndActivate()
+            dataSource.fetchAndActivate()
 
-        assertEquals(TestFeatureFlag.entries.associate { it.key to it.defaultValue }, defaults.captured)
-    }
+            assertEquals(
+                TestFeatureFlag.entries.associate { it.key to it.defaultValue } +
+                    TEST_PARAMS.associate { it.key to it.defaultValue },
+                defaults.captured,
+            )
+        }
 
     @Test
     fun `Given every step succeeds When fetchAndActivate Then settings use the interval and 10 seconds timeout`() =
@@ -532,4 +542,147 @@ internal class FeatureFlagRemoteDataSourceImplTest {
             )
             assertEquals(19_900L, currentTime)
         }
+
+    private fun stubParamValue(
+        key: String,
+        source: Int = FirebaseRemoteConfig.VALUE_SOURCE_REMOTE,
+    ) {
+        every { value.source } returns source
+        every { remoteConfig.getValue(key) } returns value
+    }
+
+    @Test
+    fun `Given a static value source When getParam Then returns the param default`() = runTest {
+        stubSuccessfulFetch()
+        stubParamValue(TestLongParam.COINS_PER_PUZZLE.key, FirebaseRemoteConfig.VALUE_SOURCE_STATIC)
+        dataSource.fetchAndActivate()
+
+        assertEquals(
+            Answer.Success(TestLongParam.COINS_PER_PUZZLE.defaultValue),
+            dataSource.getParam(TestLongParam.COINS_PER_PUZZLE),
+        )
+    }
+
+    @Test
+    fun `Given a remote Long When getParam Then reads it with asLong`() = runTest {
+        stubSuccessfulFetch()
+        stubParamValue(TestLongParam.COINS_PER_PUZZLE.key)
+        every { value.asLong() } returns 42L
+        dataSource.fetchAndActivate()
+
+        assertEquals(Answer.Success(42L), dataSource.getParam(TestLongParam.COINS_PER_PUZZLE))
+    }
+
+    @Test
+    fun `Given a remote Double When getParam Then reads it with asDouble`() = runTest {
+        stubSuccessfulFetch()
+        stubParamValue(TestDoubleParam.REWARD_MULTIPLIER.key)
+        every { value.asDouble() } returns 3.25
+        dataSource.fetchAndActivate()
+
+        assertEquals(Answer.Success(3.25), dataSource.getParam(TestDoubleParam.REWARD_MULTIPLIER))
+    }
+
+    @Test
+    fun `Given a remote String When getParam Then reads it with asString`() = runTest {
+        stubSuccessfulFetch()
+        stubParamValue(TestStringParam.WELCOME_TITLE.key)
+        every { value.asString() } returns "Hola"
+        dataSource.fetchAndActivate()
+
+        assertEquals(Answer.Success("Hola"), dataSource.getParam(TestStringParam.WELCOME_TITLE))
+    }
+
+    @Test
+    fun `Given asLong throws When getParam Then returns failure`() = runTest {
+        stubSuccessfulFetch()
+        stubParamValue(TestLongParam.COINS_PER_PUZZLE.key)
+        every { value.asLong() } throws IllegalArgumentException("not a long")
+        dataSource.fetchAndActivate()
+
+        assertTrue(dataSource.getParam(TestLongParam.COINS_PER_PUZZLE) is Answer.Failure)
+    }
+
+    @Test
+    fun `Given asDouble throws When getParam Then returns failure`() = runTest {
+        stubSuccessfulFetch()
+        stubParamValue(TestDoubleParam.REWARD_MULTIPLIER.key)
+        every { value.asDouble() } throws IllegalArgumentException("not a double")
+        dataSource.fetchAndActivate()
+
+        assertTrue(dataSource.getParam(TestDoubleParam.REWARD_MULTIPLIER) is Answer.Failure)
+    }
+
+    @Test
+    fun `Given no fetch happened When getParam Then returns after about 2 seconds`() = runTest {
+        stubParamValue(TestLongParam.COINS_PER_PUZZLE.key)
+        every { value.asLong() } returns 8L
+
+        val read = async { dataSource.getParam(TestLongParam.COINS_PER_PUZZLE) }
+        runCurrent()
+        advanceTimeBy(1.999.seconds)
+        assertFalse(read.isCompleted)
+
+        advanceTimeBy(1)
+        runCurrent()
+
+        assertEquals(Answer.Success(8L), read.await())
+        assertEquals(2_000L, currentTime)
+    }
+
+    @Test
+    fun `Given a getParam is waiting When fetchAndActivate completes Then it is released at once`() = runTest {
+        stubSuccessfulFetch()
+        stubParamValue(TestLongParam.COINS_PER_PUZZLE.key)
+        every { value.asLong() } returns 8L
+        val read = async { dataSource.getParam(TestLongParam.COINS_PER_PUZZLE) }
+        runCurrent()
+
+        dataSource.fetchAndActivate()
+
+        assertEquals(Answer.Success(8L), read.await())
+        assertEquals(0L, currentTime)
+    }
+
+    @Test
+    fun `Given a param read timed out When a flag is read Then it does not wait again`() = runTest {
+        stubParamValue(TestLongParam.COINS_PER_PUZZLE.key)
+        every { value.asLong() } returns 8L
+        every { remoteConfig.getValue(TestFeatureFlag.PODCASTS.key) } returns value
+        every { value.asBoolean() } returns true
+        val first = async { dataSource.getParam(TestLongParam.COINS_PER_PUZZLE) }
+        advanceTimeBy(2.seconds)
+        runCurrent()
+        assertTrue(first.isCompleted)
+
+        val second = dataSource.isEnabled(TestFeatureFlag.PODCASTS)
+
+        assertEquals(Answer.Success(true), second)
+        assertEquals(2_000L, currentTime)
+    }
+
+    @Test
+    fun `Given a flag read timed out When getParam Then it does not wait again`() = runTest {
+        stubParamValue(TestLongParam.COINS_PER_PUZZLE.key)
+        every { value.asLong() } returns 8L
+        every { remoteConfig.getValue(TestFeatureFlag.PODCASTS.key) } returns value
+        every { value.asBoolean() } returns true
+        val first = async { dataSource.isEnabled(TestFeatureFlag.PODCASTS) }
+        advanceTimeBy(2.seconds)
+        runCurrent()
+        assertTrue(first.isCompleted)
+
+        val second = dataSource.getParam(TestLongParam.COINS_PER_PUZZLE)
+
+        assertEquals(Answer.Success(8L), second)
+        assertEquals(2_000L, currentTime)
+    }
+
+    private companion object {
+        val TEST_PARAMS: List<RemoteParam<*>> = listOf(
+            TestLongParam.COINS_PER_PUZZLE,
+            TestDoubleParam.REWARD_MULTIPLIER,
+            TestStringParam.WELCOME_TITLE,
+        )
+    }
 }

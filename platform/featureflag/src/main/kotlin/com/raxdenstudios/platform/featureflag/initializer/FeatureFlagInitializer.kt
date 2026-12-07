@@ -12,8 +12,8 @@ import org.koin.core.component.inject
 import timber.log.Timber
 
 /**
- * androidx.startup initializer that fetches and activates the remote feature flags once per
- * process, in the background, by launching [FetchFeatureFlagsUseCase] on
+ * androidx.startup initializer that fetches and activates the remote feature flags and params once
+ * per process, in the background, by launching [FetchFeatureFlagsUseCase] on
  * [CoroutineScopeProvider.io]. Reads made while the fetch is in flight wait for it only briefly and
  * then use the last activated values or the in-code defaults, so nothing at startup blocks on the
  * network.
