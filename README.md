@@ -69,6 +69,29 @@ dependencies {
 }
 ```
 
+## 📦 Publishing and using the libraries
+
+Artifacts are published to our own Maven repository, `https://maven.raxdenstudios.com` (Cloudflare R2). Add it to the consumer's `settings.gradle.kts`:
+
+```kotlin
+dependencyResolutionManagement {
+    repositories {
+        // RaxdenStudios libraries are published to our own Maven repo (Cloudflare R2).
+        // Maven Central stays as a fallback for versions published there before the migration.
+        maven("https://maven.raxdenstudios.com") {
+            name = "raxdenstudios"
+            content { includeGroup("com.raxdenstudios") }
+        }
+        google()
+        mavenCentral()
+    }
+}
+```
+
+- Published versions are immutable: a version is never overwritten, a fix ships as a new version.
+- Older versions remain available on Maven Central (see the badges above).
+- To check a publication locally, run `./gradlew <module>:publishAllPublicationsToStagingRepository` (for example `./gradlew :bom:publishAllPublicationsToStagingRepository`). The artifacts are written to `build/staging-repo`.
+
 ## 🧪 Testing
 
 Run unit tests:
@@ -87,12 +110,58 @@ Generate JaCoCo coverage reports:
 
 | Workflow | Trigger | Description |
 |---|---|---|
-| `ci.yml` | Pull Request | Runs checkstyle, build, and unit tests |
-| `ci_publish.yml` | Push to `master` | Bumps versions, publishes to Maven Central |
+| `ci.yml` | Pull Request | Runs checkstyle, build, and unit tests, plus a dry run of the Maven R2 publication (changed modules + BOM) |
+| `ci_publish.yml` | Push to `master`, manual | One release per run: bumps module and BOM versions, publishes to `maven.raxdenstudios.com`, then pushes the bumps and the BOM tag |
+| `man_backfill_maven_r2.yml` | Manual (temporary) | Copies every `com.raxdenstudios` artifact from Maven Central to R2; removed after the migration |
 | `ci_bump.yml` | Manual | Bumps module versions manually |
 | `ci_reports.yml` | Push to `master` | Generates and uploads coverage reports to Codecov |
 
 See [`config/`](config/) for the GitHub secrets and variables required to run these workflows.
+
+### Releases (Maven repo on Cloudflare R2)
+
+Libraries are published to `https://maven.raxdenstudios.com` (Cloudflare R2) by the shared action
+`raxden/android-github-actions/publish_maven_r2@master`. Maven Central is no longer used for new versions.
+
+GitHub secrets and variables used by `ci_publish.yml`:
+
+| Kind | Name | Used for |
+|---|---|---|
+| Secret | `CLOUDFLARE_R2_ACCESS_KEY_ID`, `CLOUDFLARE_R2_SECRET_ACCESS_KEY` | R2 API token (Object Read & Write, scoped to the bucket) |
+| Variable | `CLOUDFLARE_R2_ACCOUNT_ID`, `CLOUDFLARE_R2_BUCKET` | R2 S3 endpoint and bucket (`raxdenstudios-maven`) |
+| Secret | `SIGNING_KEY`, `SIGNING_KEY_ID`, `SIGNING_PASSWORD` | GPG signing of the artifacts |
+| Secret | `SSH_PRIVATE_KEY` | Deploy key used to push the bump commits and the tag |
+| Variable | `CI_GIT_USER_NAME`, `CI_GIT_USER_EMAIL` | Author of the bump commits |
+| Variable / secret | `CI_CONVENTION_REPOSITORY` / `CI_CONVENTION_PAT` | `repository_dispatch` (`update-platform-bom`) to android-convention |
+
+How a release works (one per merge to `master` that changes library modules, modules and BOM together):
+
+1. Checkstyle, build and unit tests run on the changed modules.
+2. The `release` job bumps the changed modules and the BOM locally. The bump type comes from the PR title
+   (`[Major]` major, `[Feature]` minor, anything else patch; e.g. `[Feature] Minor: ...` bumps the minor).
+3. The signed artifacts are built into a staging repo and uploaded to R2, the BOM last, and `maven-metadata.xml` is regenerated.
+4. Only after a successful publication, the bump commits and the BOM tag (bare version, e.g. `3.1.0`) are pushed
+   atomically, so `master` never carries bumped versions that were not published.
+5. `update-platform-bom` is sent to android-convention with the new BOM version.
+
+Published versions are immutable: if a version already exists in the bucket the release fails before uploading anything.
+To fix a published artifact, ship a new version. A run that died half way (no `.pom` uploaded yet for a version) can simply be re-run.
+
+Republish or recover with *Run workflow* on `ci_publish.yml`:
+
+| Input | Description |
+|---|---|
+| `modules` | JSON array of modules to publish (e.g. `[":platform:featureflag"]`), `all`, or empty for auto-detect |
+| `module-bump` | `auto` (from the title of the last commit/PR), `none` (publish the current version), `patch`, `minor`, `major` |
+| `bom-bump` | Same for the BOM |
+| `bom-module` | BOM module path (default `:bom`) |
+
+Example: `modules=[":platform:featureflag"]`, `module-bump=none`, `bom-bump=minor` publishes that module at its current version
+(if it is not on R2 yet) plus a new minor version of the BOM.
+
+Backfill (temporary): run *Manual Backfill Maven R2* (`man_backfill_maven_r2.yml`) with `dry-run` enabled to see what
+would be copied from Maven Central, then disabled to copy it. It verifies every file against the Central `.sha1`, never
+overwrites, and regenerates the metadata. Run it twice: the second run must upload 0 files.
 
 ### Shared actions
 

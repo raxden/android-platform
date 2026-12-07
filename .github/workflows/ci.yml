@@ -126,3 +126,75 @@ jobs:
         shell: bash
         run: |
           echo "Workflow completed successfully"
+
+  # Dry run of the Maven R2 publication for the changed library modules + BOM. It simulates what the
+  # release job will publish: versions are bumped locally (never pushed) from the PR title, then the staging
+  # repo is built and signed and checked against the public repo (a version already published fails).
+  # Uploads nothing, needs no R2 credentials.
+  publishDryRun:
+    name: Publish dry run (Maven R2)
+    # Secrets are not available to PRs from forks
+    if: ${{ github.event.pull_request.head.repo.full_name == github.repository }}
+    runs-on: ubuntu-latest
+    timeout-minutes: 30
+
+    steps:
+      - uses: actions/checkout@v6
+        with:
+          ref: ${{ github.head_ref }}
+          fetch-depth: 0
+
+      - uses: raxden/android-github-actions/setup@master
+
+      # Diffs the PR base and head commits (from the event payload), so it works on the head-branch checkout.
+      # It runs before the local bump commits are created.
+      - name: Compute changed modules
+        id: changed
+        uses: raxden/android-github-actions/compute_changed_modules@master
+
+      - name: Get PR info
+        id: pr_info
+        if: ${{ steps.changed.outputs.hasModules == 'true' }}
+        uses: raxden/android-github-actions/pr_info@master
+
+      - name: Bump libraries version (local only)
+        if: ${{ steps.changed.outputs.hasModules == 'true' }}
+        uses: raxden/android-github-actions/bump_module_version@master
+        with:
+          version: ${{ steps.pr_info.outputs.bump }}
+          modules: ${{ steps.changed.outputs.value }}
+          push: 'false'
+          git-branch: ${{ github.head_ref }}
+          git-user-name: ${{ vars.CI_GIT_USER_NAME }}
+          git-user-email: ${{ vars.CI_GIT_USER_EMAIL }}
+
+      - name: Bump BOM version (local only)
+        if: ${{ steps.changed.outputs.hasModules == 'true' }}
+        uses: raxden/android-github-actions/bump_module_version@master
+        with:
+          version: ${{ steps.pr_info.outputs.bump }}
+          modules: '[":bom"]'
+          push: 'false'
+          git-branch: ${{ github.head_ref }}
+          git-user-name: ${{ vars.CI_GIT_USER_NAME }}
+          git-user-email: ${{ vars.CI_GIT_USER_EMAIL }}
+
+      - name: Add BOM module
+        id: modules
+        if: ${{ steps.changed.outputs.hasModules == 'true' }}
+        shell: bash
+        env:
+          CHANGED_MODULES: ${{ steps.changed.outputs.value }}
+        run: |
+          set -euo pipefail
+          echo "modulesWithBom=$(echo "$CHANGED_MODULES" | jq -c '. + [":bom"] | unique')" >> "$GITHUB_OUTPUT"
+
+      - name: Publish dry run
+        if: ${{ steps.changed.outputs.hasModules == 'true' }}
+        uses: raxden/android-github-actions/publish_maven_r2@master
+        with:
+          modules: ${{ steps.modules.outputs.modulesWithBom }}
+          dry-run: 'true'
+          signing-key: ${{ secrets.SIGNING_KEY }}
+          signing-key-id: ${{ secrets.SIGNING_KEY_ID }}
+          signing-password: ${{ secrets.SIGNING_PASSWORD }}
