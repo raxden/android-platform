@@ -20,6 +20,7 @@ Requirements: min SDK 28, target SDK 36, Kotlin 2.3, Java 17.
 | [`platform-device`](platform/device/README.md) | Logging, startup initializers, in-app update, review and share, Firebase Cloud Messaging (FCM), location, permissions. |
 | [`platform-engagement`](platform/engagement/README.md) | Asks for an app review or a share at good moments, without nagging. |
 | [`platform-featureflag`](platform/featureflag/README.md) | Remote feature flags and typed parameters from Firebase Remote Config. |
+| [`platform-games`](platform/games/README.md) | Google Play Games Services v2: sign-in, achievements, leaderboards and their screens. |
 | [`platform-network`](platform/network/README.md) | OkHttp and Retrofit setup, Chucker, and `NetworkError` to `Failure` mapping. |
 | [`platform-notification`](platform/notification/README.md) | Notification permission and FCM topics per UTC offset. |
 
