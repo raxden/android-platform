@@ -35,6 +35,7 @@ dependencies {
         api(projects.platform.device)
         api(projects.platform.engagement)
         api(projects.platform.featureflag)
+        api(projects.platform.games)
         api(projects.platform.network)
         api(projects.platform.notification)
     }

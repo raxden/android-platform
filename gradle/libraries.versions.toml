@@ -64,6 +64,7 @@ firebase-appdistribution = "5.2.1"
 firebase-crashlytics = "3.0.6"
 google-services-plugin = "4.4.4"
 play-services-location = "21.3.0"
+play-services-games-v2 = "22.1.0"
 maps-compose = "8.3.0"
 play-review = "2.0.2"
 play-update = "2.1.0"
@@ -243,6 +244,7 @@ firebase-messaging = { module = "com.google.firebase:firebase-messaging" }
 # Play services
 # -------------------------------------------------------------------
 play-services-location = { module = "com.google.android.gms:play-services-location", version.ref = "play-services-location" }
+play-services-games-v2 = { module = "com.google.android.gms:play-services-games-v2", version.ref = "play-services-games-v2" }
 maps-compose = { module = "com.google.maps.android:maps-compose", version.ref = "maps-compose" }
 maps-compose-utils = { module = "com.google.maps.android:maps-compose-utils", version.ref = "maps-compose" }
 play-update = { module = "com.google.android.play:app-update", version.ref = "play-update" }
@@ -367,6 +369,7 @@ platform-engagement = { module = "com.raxdenstudios:platform-engagement" }
 platform-network = { module = "com.raxdenstudios:platform-network" }
 platform-featureflag = { module = "com.raxdenstudios:platform-featureflag" }
 platform-notification = { module = "com.raxdenstudios:platform-notification" }
+platform-games = { module = "com.raxdenstudios:platform-games" }
 
 # -------------------------------------------------------------------
 # RaxdenStudios - Android component libs
