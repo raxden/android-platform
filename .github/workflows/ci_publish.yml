@@ -84,6 +84,7 @@ jobs:
     outputs:
       modules: ${{ steps.resolve.outputs.modules }}
       modulesWithBom: ${{ steps.resolve.outputs.modulesWithBom }}
+      libraries: ${{ steps.resolve.outputs.libraries }}
       hasModules: ${{ steps.resolve.outputs.hasModules }}
 
     steps:
@@ -99,24 +100,33 @@ jobs:
       - name: Add BOM module if needed
         id: resolve
         shell: bash
+        env:
+          MODULES: ${{ steps.computed.outputs.value }}
         run: |
           set -euo pipefail
       
-          modules='${{ steps.computed.outputs.value }}'
+          modules="$MODULES"
       
           if [[ "$(echo "$modules" | jq 'length')" -gt 0 ]]; then
-            modulesWithBom="$(echo "$modules" | jq -c --arg bom "${{ env.BOM_MODULE }}" '. + [$bom] | unique')"
+            modulesWithBom="$(echo "$modules" | jq -c --arg bom "$BOM_MODULE" '. + [$bom] | unique')"
             hasModules=true
           else
             modulesWithBom='[]'
             hasModules=false
           fi
       
-          echo "modules=$modules" >> "$GITHUB_OUTPUT"
-          echo "modulesWithBom=$modulesWithBom" >> "$GITHUB_OUTPUT"
-          echo "hasModules=$hasModules" >> "$GITHUB_OUTPUT"
+          # The BOM is bumped only by the dedicated "Bump BOM version" step.
+          libraries="$(echo "$modules" | jq -c --arg bom "$BOM_MODULE" 'map(select(. != $bom))')"
+
+          {
+            echo "modules=$modules"
+            echo "libraries=$libraries"
+            echo "modulesWithBom=$modulesWithBom"
+            echo "hasModules=$hasModules"
+          } >> "$GITHUB_OUTPUT"
       
           echo "Modules: $modules"
+          echo "Libraries (without BOM): $libraries"
           echo "Modules with BOM: $modulesWithBom"
 
   checkstyle:
@@ -220,11 +230,11 @@ jobs:
       # Bumps are committed locally only: they are pushed after a successful publication.
       - name: Bump libraries version
         id: bump_modules
-        if: ${{ steps.bump.outputs.module != 'none' && needs.computeChangedModules.outputs.modules != '[]' }}
+        if: ${{ steps.bump.outputs.module != 'none' && needs.computeChangedModules.outputs.libraries != '[]' }}
         uses: raxden/android-github-actions/bump_module_version@master
         with:
           version: ${{ steps.bump.outputs.module }}
-          modules: ${{ needs.computeChangedModules.outputs.modules }}
+          modules: ${{ needs.computeChangedModules.outputs.libraries }}
           push: 'false'
           git-branch: ${{ github.ref_name }}
           git-user-name: ${{ vars.CI_GIT_USER_NAME }}

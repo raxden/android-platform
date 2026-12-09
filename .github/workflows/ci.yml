@@ -157,12 +157,26 @@ jobs:
         if: ${{ steps.changed.outputs.hasModules == 'true' }}
         uses: raxden/android-github-actions/pr_info@master
 
-      - name: Bump libraries version (local only)
+      - name: Add BOM module
+        id: modules
         if: ${{ steps.changed.outputs.hasModules == 'true' }}
+        shell: bash
+        env:
+          CHANGED_MODULES: ${{ steps.changed.outputs.value }}
+        run: |
+          set -euo pipefail
+          {
+            echo "modulesWithBom=$(echo "$CHANGED_MODULES" | jq -c '. + [":bom"] | unique')"
+            # The BOM is bumped only by its own step
+            echo "libraries=$(echo "$CHANGED_MODULES" | jq -c 'map(select(. != ":bom"))')"
+          } >> "$GITHUB_OUTPUT"
+
+      - name: Bump libraries version (local only)
+        if: ${{ steps.changed.outputs.hasModules == 'true' && steps.modules.outputs.libraries != '[]' }}
         uses: raxden/android-github-actions/bump_module_version@master
         with:
           version: ${{ steps.pr_info.outputs.bump }}
-          modules: ${{ steps.changed.outputs.value }}
+          modules: ${{ steps.modules.outputs.libraries }}
           push: 'false'
           git-branch: ${{ github.head_ref }}
           git-user-name: ${{ vars.CI_GIT_USER_NAME }}
@@ -178,16 +192,6 @@ jobs:
           git-branch: ${{ github.head_ref }}
           git-user-name: ${{ vars.CI_GIT_USER_NAME }}
           git-user-email: ${{ vars.CI_GIT_USER_EMAIL }}
-
-      - name: Add BOM module
-        id: modules
-        if: ${{ steps.changed.outputs.hasModules == 'true' }}
-        shell: bash
-        env:
-          CHANGED_MODULES: ${{ steps.changed.outputs.value }}
-        run: |
-          set -euo pipefail
-          echo "modulesWithBom=$(echo "$CHANGED_MODULES" | jq -c '. + [":bom"] | unique')" >> "$GITHUB_OUTPUT"
 
       - name: Publish dry run
         if: ${{ steps.changed.outputs.hasModules == 'true' }}
