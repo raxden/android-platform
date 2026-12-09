@@ -99,24 +99,33 @@ jobs:
       - name: Add BOM module if needed
         id: resolve
         shell: bash
+        env:
+          MODULES: ${{ steps.computed.outputs.value }}
         run: |
           set -euo pipefail
       
-          modules='${{ steps.computed.outputs.value }}'
-      
-          if [[ "$(echo "$modules" | jq 'length')" -gt 0 ]]; then
-            modulesWithBom="$(echo "$modules" | jq -c --arg bom "${{ env.BOM_MODULE }}" '. + [$bom] | unique')"
+          all_modules="$MODULES"
+
+          # hasModules and modulesWithBom come from the unfiltered list: a BOM-only change still publishes the BOM.
+          if [[ "$(echo "$all_modules" | jq 'length')" -gt 0 ]]; then
+            modulesWithBom="$(echo "$all_modules" | jq -c --arg bom "$BOM_MODULE" '. + [$bom] | unique')"
             hasModules=true
           else
             modulesWithBom='[]'
             hasModules=false
           fi
-      
-          echo "modules=$modules" >> "$GITHUB_OUTPUT"
-          echo "modulesWithBom=$modulesWithBom" >> "$GITHUB_OUTPUT"
-          echo "hasModules=$hasModules" >> "$GITHUB_OUTPUT"
-      
-          echo "Modules: $modules"
+
+          # The BOM is bumped only by the dedicated "Bump BOM version" step.
+          modules="$(echo "$all_modules" | jq -c --arg bom "$BOM_MODULE" 'map(select(. != $bom))')"
+
+          {
+            echo "modules=$modules"
+            echo "modulesWithBom=$modulesWithBom"
+            echo "hasModules=$hasModules"
+          } >> "$GITHUB_OUTPUT"
+
+          echo "Changed modules: $all_modules"
+          echo "Modules (without BOM): $modules"
           echo "Modules with BOM: $modulesWithBom"
 
   checkstyle:
