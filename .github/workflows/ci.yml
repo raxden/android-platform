@@ -167,16 +167,16 @@ jobs:
           set -euo pipefail
           {
             echo "modulesWithBom=$(echo "$CHANGED_MODULES" | jq -c '. + [":bom"] | unique')"
-            # The BOM is bumped only by its own step
-            echo "libraries=$(echo "$CHANGED_MODULES" | jq -c 'map(select(. != ":bom"))')"
+            # Without the BOM: it is bumped only by its own step
+            echo "modules=$(echo "$CHANGED_MODULES" | jq -c 'map(select(. != ":bom"))')"
           } >> "$GITHUB_OUTPUT"
 
       - name: Bump libraries version (local only)
-        if: ${{ steps.changed.outputs.hasModules == 'true' && steps.modules.outputs.libraries != '[]' }}
+        if: ${{ steps.changed.outputs.hasModules == 'true' && steps.modules.outputs.modules != '[]' }}
         uses: raxden/android-github-actions/bump_module_version@master
         with:
           version: ${{ steps.pr_info.outputs.bump }}
-          modules: ${{ steps.modules.outputs.libraries }}
+          modules: ${{ steps.modules.outputs.modules }}
           push: 'false'
           git-branch: ${{ github.head_ref }}
           git-user-name: ${{ vars.CI_GIT_USER_NAME }}
