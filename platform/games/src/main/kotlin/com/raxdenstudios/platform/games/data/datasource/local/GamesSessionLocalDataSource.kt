@@ -16,8 +16,10 @@ internal interface GamesSessionLocalDataSource {
     /** Emits the current session at once and again after every change. */
     fun observeSession(): Flow<Answer<GamesSession, Failure>>
 
+    /** The session stored last; [GamesSession.Unknown] until the first update. */
     suspend fun getSession(): Answer<GamesSession, Failure>
 
+    /** Replaces the stored session, which every observer then receives. */
     suspend fun updateSession(
         session: GamesSession,
     ): Answer<Unit, Failure>

@@ -19,6 +19,7 @@ import kotlinx.coroutines.flow.Flow
  */
 internal interface GamesRepository {
 
+    /** The session of [GamesSessionLocalDataSource]: emits the current one at once and again after every change. */
     fun observeSession(): Flow<Answer<GamesSession, Failure>>
 
     /** Whether an activity is attached to Play Games, which every SDK call needs; emits at once and on each change. */

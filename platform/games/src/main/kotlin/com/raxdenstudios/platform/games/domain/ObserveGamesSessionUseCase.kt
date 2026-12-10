@@ -7,7 +7,10 @@ import com.raxdenstudios.platform.games.data.repository.GamesRepository
 import com.raxdenstudios.platform.games.domain.model.GamesSession
 import kotlinx.coroutines.flow.Flow
 
-/** The Play Games session of this process; emits the current one at once and again after every change. */
+/**
+ * Observes the Play Games [GamesSession] of this process. Emits the current session at once and again after every
+ * change, so the app can react to a sign-in, a sign-out or a kill switch without polling. It never emits a failure.
+ */
 interface ObserveGamesSessionUseCase : FlowUseCase<ObserveGamesSessionUseCase.Params, GamesSession> {
 
     data object Params
