@@ -30,6 +30,11 @@ import org.koin.core.module.dsl.factoryOf
 import org.koin.dsl.bind
 import org.koin.dsl.module
 
+/**
+ * Binds every Play Games use case to its `*Impl` as a factory: each injection gets a new use case, and none keeps state
+ * of its own. The state lives in the singles of [GamesDataDIModule] (the session and the rank cache) and in the
+ * attached activity.
+ */
 internal class GamesDomainDIModule : DIModule {
 
     override fun get(): Module = module {
