@@ -18,7 +18,7 @@ getIdTokenUseCase(GetIdTokenUseCase.Params()) // AuthIdToken for "Authorization:
 | Account (`AuthUser`) | The Firebase `uid` (`AuthUserId`), email, display name and the linked providers. The same Google account gives the same `uid` on Android and iOS. | `AuthUser.mock` |
 | Provider (`AuthProvider`) | `GOOGLE` today. `APPLE` and `PLAY_GAMES` are read when an account has them linked, but this library cannot sign in with them yet. | `setOf(AuthProvider.GOOGLE)` |
 | ID token (`AuthIdToken`) | A Firebase JWT the backend verifies. It expires after one hour; Firebase refreshes it when needed. | `getIdTokenUseCase(GetIdTokenUseCase.Params(forceRefresh = true))` |
-| Activity binder (`AuthActivityBinder`) | The Google account picker opens on top of an activity, so the app attaches its activity to the library. The use cases never take an activity. | `authActivityBinder.attach(activity)` |
+| Activity initializer (`AuthActivityInitializer`) | The Google account picker opens on top of an activity, so the library must know the resumed activity. This initializer attaches it; the app turns it on in its manifest. The use cases never take an activity. | `<meta-data android:name="...AuthActivityInitializer" .../>` |
 
 ## Set up
 
@@ -46,15 +46,24 @@ override fun provideLibs(): List<DILibrary> = listOf(
 
 The constructor throws `IllegalArgumentException` if the id is blank.
 
-**4. Attach the activity.** Do it in `onCreate`, for example in `Application.ActivityLifecycleCallbacks`:
+**4. Attach the activity.** Turn on `AuthActivityInitializer` in the app manifest. It attaches every resumed `ComponentActivity` for you. The `<manifest>` tag needs `xmlns:tools="http://schemas.android.com/tools"` for `tools:node="merge"`:
 
-```kotlin
-override fun onActivityCreated(activity: Activity, savedInstanceState: Bundle?) {
-    if (activity is ComponentActivity) authActivityBinder.attach(activity)
-}
+```xml
+<provider
+    android:name="androidx.startup.InitializationProvider"
+    android:authorities="${applicationId}.androidx-startup"
+    android:exported="false"
+    tools:node="merge">
+    <meta-data
+        android:name="com.raxdenstudios.platform.auth.initializer.AuthActivityInitializer"
+        android:value="androidx.startup" />
+</provider>
 ```
 
-- The activity is held weakly and released when it is destroyed. A new activity replaces the old one, so the library expects a single-activity app.
+This is the only way to attach the activity. Apps without App Startup are not supported.
+
+- The initializer gets the activity binder from Koin each time an activity is resumed. While Koin is not started or `AuthDILibrary` is not loaded (for example in a build without a web client id), it does nothing and logs one Timber warning. It starts working as soon as `AuthDILibrary` is loaded. You can keep the manifest entry in every build, or remove it in builds without Google sign-in to avoid the warning.
+- The activity is held weakly and released when it is destroyed. When another activity is resumed, it replaces the old one. The old one is attached again when it comes back to the front, so apps with more than one activity work.
 - Sign-in and reauthentication need the attached activity to be resumed. Otherwise they fail with `Failure.ResourceNotFound`.
 
 **5. Keep the classes after R8.** Nothing to do: Credential Manager and Firebase Auth ship their own consumer rules.
@@ -90,8 +99,8 @@ override fun onActivityCreated(activity: Activity, savedInstanceState: Bundle?) 
 
 | Type | What it does |
 |---|---|
-| `AuthDILibrary(googleServerClientId)` | Koin library. It binds every use case, `AuthClient` and `AuthActivityBinder`. |
-| `AuthActivityBinder` | `attach(activity: ComponentActivity)`, called from the app. |
+| `AuthDILibrary(googleServerClientId)` | Koin library. It binds every use case, `AuthClient` and the internal activity binder. |
+| `AuthActivityInitializer` | Opt-in androidx.startup initializer. It attaches every resumed `ComponentActivity` to the library, so the Google account picker can open. Turn it on in the app manifest; sign-in needs it. |
 | `AuthClient` | The single contract under the use cases: `observeSession`, `signInWithGoogle`, `reauthenticateWithGoogle`, `getIdToken(forceRefresh)`, `signOut`, `deleteAccount`. Inject it where one contract is simpler, for example in an OkHttp interceptor. |
 | `AuthSession`, `AuthUser`, `AuthUserId`, `AuthProvider`, `AuthIdToken` | Domain models. |
 | `AuthFailure` | `Cancelled`, `NoCredential`, `PlayServicesUnavailable`, `NotSignedIn`, `RequiresRecentLogin`, `AccountMismatch`. |

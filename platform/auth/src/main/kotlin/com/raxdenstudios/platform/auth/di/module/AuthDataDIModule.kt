@@ -19,9 +19,10 @@ import org.koin.dsl.bind
 import org.koin.dsl.module
 
 /**
- * The Google credential data source is a single: it holds the attached activity, which the binder (attached by the
- * app) and the sign-in must share. `FirebaseAuth` and `CredentialManager` are not bound in Koin, so the library never
- * clashes with an app binding of them; `FirebaseAuth.getInstance()` runs only when the data source is first resolved.
+ * The Google credential data source is a single: it holds the attached activity, which the binder (attached by
+ * `AuthActivityInitializer`) and the sign-in must share. `FirebaseAuth` and `CredentialManager` are not bound in
+ * Koin, so the library never clashes with an app binding of them; `FirebaseAuth.getInstance()` runs only when the
+ * data source is first resolved.
  * `DispatcherProvider` comes from platform-core's `CoreDILibrary`.
  */
 internal class AuthDataDIModule(

@@ -337,6 +337,21 @@ internal class GoogleCredentialDataSourceImplTest {
         }
 
     @Test
+    fun `Given the second activity is destroyed When the first is attached again Then the picker opens on it`() =
+        runTest {
+            val first = activity()
+            val second = activity()
+            dataSource.attach(first)
+            dataSource.attach(second)
+            dataSource.onDestroy(second)
+            dataSource.attach(first)
+            coEvery { credentialManager.getCredential(first, sheetRequest) } returns googleIdTokenResponse()
+
+            assertEquals(Answer.Success(GOOGLE_ID_TOKEN), dataSource.requestGoogleIdToken())
+            coVerify(exactly = 0) { credentialManager.getCredential(second, any<GetCredentialRequest>()) }
+        }
+
+    @Test
     fun `Given a new activity When it is attached Then the previous one is released`() = runTest {
         val previous = activity()
         val previousLifecycle = previous.lifecycle
