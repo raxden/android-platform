@@ -76,6 +76,7 @@ develocity {
 //include(":bom")
 include(":bom")
 
+include(":platform:auth")
 include(":platform:core")
 include(":platform:device")
 include(":platform:engagement")

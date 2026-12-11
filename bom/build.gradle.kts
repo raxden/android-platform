@@ -30,6 +30,7 @@ javaPlatform {
 dependencies {
     // If anyone use these dependencies, then are added
     constraints {
+        api(projects.platform.auth)
         api(projects.platform.core)
         api(projects.platform.ui)
         api(projects.platform.device)
