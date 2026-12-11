@@ -15,6 +15,7 @@ Requirements: min SDK 28, target SDK 36, Kotlin 2.3, Java 17.
 | Artifact | What it does |
 |---|---|
 | `platform-bom` | Bill of Materials. Keeps all module versions compatible. |
+| [`platform-auth`](platform/auth/README.md) | Optional user account: Sign in with Google (Credential Manager) on Firebase Auth, ID tokens, sign-out and account deletion. |
 | [`platform-core`](platform/core/README.md) | Dependency injection setup, startup of Koin, `Failure`, use case interfaces. |
 | [`platform-ui`](platform/ui/README.md) | Compose components, theme, screen base classes and navigation helpers. |
 | [`platform-device`](platform/device/README.md) | Logging, startup initializers, in-app update, review and share, Firebase Cloud Messaging (FCM), location, permissions. |

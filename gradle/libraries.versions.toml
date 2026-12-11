@@ -64,7 +64,10 @@ firebase-appdistribution = "5.2.1"
 firebase-crashlytics = "3.0.6"
 google-services-plugin = "4.4.4"
 play-services-location = "21.3.0"
+play-services-base = "18.11.1"
 play-services-games-v2 = "22.1.0"
+androidx-credentials = "1.6.0"
+googleid = "1.2.1"
 maps-compose = "8.3.0"
 play-review = "2.0.2"
 play-update = "2.1.0"
@@ -236,6 +239,7 @@ material-kolor = { module = "com.materialkolor:material-kolor", version.ref = "m
 # -------------------------------------------------------------------
 firebase-bom = { module = "com.google.firebase:firebase-bom", version.ref = "firebase" }
 firebase-analytics = { module = "com.google.firebase:firebase-analytics" }
+firebase-auth = { module = "com.google.firebase:firebase-auth" }
 firebase-config = { module = "com.google.firebase:firebase-config" }
 firebase-crashlytics = { module = "com.google.firebase:firebase-crashlytics" }
 firebase-messaging = { module = "com.google.firebase:firebase-messaging" }
@@ -244,7 +248,11 @@ firebase-messaging = { module = "com.google.firebase:firebase-messaging" }
 # Play services
 # -------------------------------------------------------------------
 play-services-location = { module = "com.google.android.gms:play-services-location", version.ref = "play-services-location" }
+play-services-base = { module = "com.google.android.gms:play-services-base", version.ref = "play-services-base" }
 play-services-games-v2 = { module = "com.google.android.gms:play-services-games-v2", version.ref = "play-services-games-v2" }
+androidx-credentials = { module = "androidx.credentials:credentials", version.ref = "androidx-credentials" }
+androidx-credentials-play-services-auth = { module = "androidx.credentials:credentials-play-services-auth", version.ref = "androidx-credentials" }
+googleid = { module = "com.google.android.libraries.identity.googleid:googleid", version.ref = "googleid" }
 maps-compose = { module = "com.google.maps.android:maps-compose", version.ref = "maps-compose" }
 maps-compose-utils = { module = "com.google.maps.android:maps-compose-utils", version.ref = "maps-compose" }
 play-update = { module = "com.google.android.play:app-update", version.ref = "play-update" }
@@ -370,6 +378,7 @@ platform-network = { module = "com.raxdenstudios:platform-network" }
 platform-featureflag = { module = "com.raxdenstudios:platform-featureflag" }
 platform-notification = { module = "com.raxdenstudios:platform-notification" }
 platform-games = { module = "com.raxdenstudios:platform-games" }
+platform-auth = { module = "com.raxdenstudios:platform-auth" }
 
 # -------------------------------------------------------------------
 # RaxdenStudios - Android component libs
