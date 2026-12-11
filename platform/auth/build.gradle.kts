@@ -36,8 +36,10 @@ dependencies {
     implementation(libs.commons.core)
     implementation(libs.commons.coroutines)
 
-    // api: AuthActivityBinder.attach takes a ComponentActivity.
-    api(libs.androidx.activity.ktx)
+    // AuthActivityInitializer attaches the resumed ComponentActivity; no public API exposes it.
+    implementation(libs.androidx.activity.ktx)
+    // api: the public AuthActivityInitializer implements Initializer, so apps that reference it need it too.
+    api(libs.androidx.startup)
     implementation(libs.androidx.credentials)
     // Runs the Credential Manager requests on Android 13 and lower, through Google Play services.
     implementation(libs.androidx.credentials.play.services.auth)

@@ -7,8 +7,9 @@ import com.raxdenstudios.platform.core.di.DIModule
 
 /**
  * DI entry point of the account: Sign in with Google through Credential Manager on Firebase Auth. It binds the
- * use cases, the [com.raxdenstudios.platform.auth.client.AuthClient] and the
- * [com.raxdenstudios.platform.auth.activity.AuthActivityBinder] the app attaches its activities to. It needs the
+ * use cases, the [com.raxdenstudios.platform.auth.client.AuthClient] and the internal binder that
+ * [com.raxdenstudios.platform.auth.initializer.AuthActivityInitializer] attaches the resumed activity to; enable that
+ * initializer in the app manifest, or the Google account picker has no activity to open on. It needs the
  * `DispatcherProvider` bound by platform-core's `CoreDILibrary`, and Firebase set up in the app (`google-services.json`
  * and the Google Services Gradle plugin).
  *
