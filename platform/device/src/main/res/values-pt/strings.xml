@@ -8,10 +8,10 @@
 
     <!-- in-app update -->
     <string name="in_app_update_required_title">Atualização obrigatória</string>
-    <string name="in_app_update_required_message">Esta versão de %1$s já não é suportada. Atualiza a aplicação para continuares a usá-la.</string>
+    <string name="in_app_update_required_message">Esta versão do %1$s não é mais compatível. Atualize o aplicativo para continuar usando.</string>
     <string name="in_app_update_required_action">Atualizar</string>
     <string name="in_app_update_ready_title">Atualização pronta</string>
-    <string name="in_app_update_ready_message">Foi transferida uma nova versão de %1$s. Reinicia a aplicação para a instalar.</string>
+    <string name="in_app_update_ready_message">Uma nova versão do %1$s foi baixada. Reinicie o aplicativo para instalá-la.</string>
     <string name="in_app_update_ready_restart">Reiniciar</string>
     <string name="in_app_update_ready_later">Mais tarde</string>
 </resources>
