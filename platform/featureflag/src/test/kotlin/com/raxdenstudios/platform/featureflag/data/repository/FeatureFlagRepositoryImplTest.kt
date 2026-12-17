@@ -3,6 +3,9 @@ package com.raxdenstudios.platform.featureflag.data.repository
 import com.raxdenstudios.commons.core.Answer
 import com.raxdenstudios.platform.core.domain.model.Failure
 import com.raxdenstudios.platform.featureflag.data.datasource.remote.FeatureFlagRemoteDataSource
+import com.raxdenstudios.platform.featureflag.domain.model.ExperimentAssignment
+import com.raxdenstudios.platform.featureflag.domain.model.TestExperiment
+import com.raxdenstudios.platform.featureflag.domain.model.TestExperimentVariant
 import com.raxdenstudios.platform.featureflag.domain.model.TestFeatureFlag
 import com.raxdenstudios.platform.featureflag.domain.model.TestLongParam
 import io.mockk.coEvery
@@ -63,5 +66,23 @@ internal class FeatureFlagRepositoryImplTest {
         coEvery { remoteDataSource.getParam(TestLongParam.COINS_PER_PUZZLE) } returns failure
 
         assertEquals(failure, repository.getParam(TestLongParam.COINS_PER_PUZZLE))
+    }
+
+    @Test
+    fun `Given the data source answers an assignment When getExperimentAssignment Then delegates and returns it`() =
+        runTest {
+            val assignment = Answer.Success(ExperimentAssignment.Assigned(TestExperimentVariant.GREEN))
+            coEvery { remoteDataSource.getExperimentAssignment(TestExperiment) } returns assignment
+
+            assertEquals(assignment, repository.getExperimentAssignment(TestExperiment))
+            coVerify(exactly = 1) { remoteDataSource.getExperimentAssignment(TestExperiment) }
+        }
+
+    @Test
+    fun `Given the data source fails When getExperimentAssignment Then returns the same failure`() = runTest {
+        val failure = Answer.Failure(mockk<Failure>())
+        coEvery { remoteDataSource.getExperimentAssignment(TestExperiment) } returns failure
+
+        assertEquals(failure, repository.getExperimentAssignment(TestExperiment))
     }
 }

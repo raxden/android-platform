@@ -7,8 +7,9 @@ import com.raxdenstudios.platform.featureflag.data.repository.FeatureFlagReposit
 
 /**
  * Fetches the remote values of every registered
- * [com.raxdenstudios.platform.featureflag.domain.model.FeatureFlag] and
- * [com.raxdenstudios.platform.featureflag.domain.model.RemoteParam] and activates them. Meant to run
+ * [com.raxdenstudios.platform.featureflag.domain.model.FeatureFlag],
+ * [com.raxdenstudios.platform.featureflag.domain.model.RemoteParam] and
+ * [com.raxdenstudios.platform.featureflag.domain.model.Experiment] and activates them. Meant to run
  * once per process, at app start; reads made meanwhile wait for it at most 2 s.
  *
  * Each step (setting the defaults, applying the settings and the fetch) has its own 10 s timeout, so a
