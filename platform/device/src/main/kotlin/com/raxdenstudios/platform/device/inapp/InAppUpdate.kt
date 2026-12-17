@@ -43,6 +43,9 @@ import timber.log.Timber
 /**
  * Google Play in-app updates, immediate or flexible.
  *
+ * Most apps only need [attach] and `RequestAppUpdateUseCase`, which runs the whole update and shows its screens. Use
+ * the rest of this interface to build an update flow of your own.
+ *
  * - [InAppUpdateType.IMMEDIATE]: Play shows its own full-screen UI, downloads and installs the
  *   update and restarts the app. If the user leaves the flow midway, it is resumed automatically
  *   the next time the attached activity resumes.

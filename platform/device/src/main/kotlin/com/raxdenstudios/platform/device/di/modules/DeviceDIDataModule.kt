@@ -7,6 +7,8 @@ import com.google.firebase.remoteconfig.FirebaseRemoteConfig
 import com.raxdenstudios.commons.permissions.PermissionsManager
 import com.raxdenstudios.commons.permissions.PermissionsManagerImpl
 import com.raxdenstudios.platform.core.di.DIModule
+import com.raxdenstudios.platform.device.appupdate.ActivityTrackingInAppUpdate
+import com.raxdenstudios.platform.device.appupdate.AppUpdateActivities
 import com.raxdenstudios.platform.device.data.FirebaseMessagingProvider
 import com.raxdenstudios.platform.device.data.FirebaseMessagingProviderImpl
 import com.raxdenstudios.platform.device.data.datasource.AppAccessLocalDataSource
@@ -123,8 +125,9 @@ class DeviceDIDataModule : DIModule {
         factory<InAppSharePrompt> { InAppSharePromptImpl(themeProvider = getOrNull() ?: DefaultThemeProvider()) }
         factoryOf(::InAppReviewTrackerImpl) bind InAppReviewTracker::class
 
+        singleOf(::AppUpdateActivities)
         single<InAppUpdate> {
-            when {
+            val inAppUpdate = when {
                 isDebuggable() -> DebugInAppUpdate()
 
                 else -> InAppUpdateImpl(
@@ -133,6 +136,7 @@ class DeviceDIDataModule : DIModule {
                     tracker = get(),
                 )
             }
+            ActivityTrackingInAppUpdate(inAppUpdate, activities = get())
         }
 
         single<InAppShare> { InAppShareImpl(androidContext(), tracker = get(), prompt = get()) }

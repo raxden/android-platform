@@ -1,0 +1,17 @@
+<?xml version="1.0" encoding="utf-8"?>
+<resources>
+    <!-- in-app share prompt -->
+    <string name="in_app_share_prompt_title">Maukah Anda membantu saya memperkenalkan %1$s?</string>
+    <string name="in_app_share_prompt_message">Jika Anda menyukainya, merekomendasikannya kepada orang lain adalah cara yang bagus untuk membantu proyek kecil ini terus berkembang. Terima kasih atas dukungan Anda!</string>
+    <string name="in_app_share_prompt_positive">Bagikan %1$s</string>
+    <string name="in_app_share_prompt_negative">Nanti saja</string>
+
+    <!-- in-app update -->
+    <string name="in_app_update_required_title">Pembaruan diperlukan</string>
+    <string name="in_app_update_required_message">Versi %1$s ini tidak lagi didukung. Perbarui aplikasi agar Anda tetap bisa menggunakannya.</string>
+    <string name="in_app_update_required_action">Perbarui</string>
+    <string name="in_app_update_ready_title">Pembaruan siap</string>
+    <string name="in_app_update_ready_message">Versi baru %1$s telah diunduh. Mulai ulang aplikasi untuk memasangnya.</string>
+    <string name="in_app_update_ready_restart">Mulai ulang</string>
+    <string name="in_app_update_ready_later">Nanti</string>
+</resources>

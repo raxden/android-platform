@@ -5,4 +5,13 @@
     <string name="in_app_share_prompt_message">Если оно тебе нравится, порекомендовать его кому-нибудь — отличный способ помочь этому маленькому проекту расти. Спасибо за поддержку!</string>
     <string name="in_app_share_prompt_positive">Поделиться %1$s</string>
     <string name="in_app_share_prompt_negative">Не сейчас</string>
+
+    <!-- in-app update -->
+    <string name="in_app_update_required_title">Требуется обновление</string>
+    <string name="in_app_update_required_message">Эта версия %1$s больше не поддерживается. Обнови приложение, чтобы продолжить им пользоваться.</string>
+    <string name="in_app_update_required_action">Обновить</string>
+    <string name="in_app_update_ready_title">Обновление готово</string>
+    <string name="in_app_update_ready_message">Новая версия %1$s загружена. Перезапусти приложение, чтобы установить её.</string>
+    <string name="in_app_update_ready_restart">Перезапустить</string>
+    <string name="in_app_update_ready_later">Позже</string>
 </resources>

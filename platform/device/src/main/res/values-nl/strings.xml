@@ -1,0 +1,17 @@
+<?xml version="1.0" encoding="utf-8"?>
+<resources>
+    <!-- in-app share prompt -->
+    <string name="in_app_share_prompt_title">Help je me %1$s bekender te maken?</string>
+    <string name="in_app_share_prompt_message">Als je de app leuk vindt, is het aanbevelen ervan aan iemand een geweldige manier om dit kleine project te laten groeien. Bedankt voor je steun!</string>
+    <string name="in_app_share_prompt_positive">%1$s delen</string>
+    <string name="in_app_share_prompt_negative">Niet nu</string>
+
+    <!-- in-app update -->
+    <string name="in_app_update_required_title">Update vereist</string>
+    <string name="in_app_update_required_message">Deze versie van %1$s wordt niet meer ondersteund. Werk de app bij om verder te kunnen gaan.</string>
+    <string name="in_app_update_required_action">Bijwerken</string>
+    <string name="in_app_update_ready_title">Update gereed</string>
+    <string name="in_app_update_ready_message">Er is een nieuwe versie van %1$s gedownload. Start de app opnieuw op om de update te installeren.</string>
+    <string name="in_app_update_ready_restart">Opnieuw starten</string>
+    <string name="in_app_update_ready_later">Later</string>
+</resources>
