@@ -9,7 +9,7 @@
     <string name="consent_save">Guardar a minha escolha</string>
     <string name="consent_settings_title">Privacidade</string>
     <string name="consent_analytics">Estatísticas de utilização</string>
-    <string name="consent_analytics_description">Como utiliza a aplicação, por exemplo os ecrãs que abre</string>
+    <string name="consent_analytics_description">Como utiliza a aplicação, por exemplo, os ecrãs que abre</string>
     <string name="consent_crash_reports">Relatórios de falhas</string>
     <string name="consent_crash_reports_description">Dados técnicos quando algo corre mal na aplicação</string>
     <string name="consent_privacy_policy">Política de privacidade</string>
