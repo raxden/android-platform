@@ -86,6 +86,15 @@ private fun openApp() = safeLaunch {
 - On `Answer.Failure` the question could not be shown. Open the app all the same: collection stays as it was.
 - The question uses the `ThemeProvider` from Koin, so it follows the colours and the dark mode of the app.
 - The `illustration` parameter of `ConsentDILibrary` changes the picture.
+- **An app with more than one activity** can choose which ones the question may cover. By default it covers the one on screen, even an alarm that rings. With `canShowOver` it waits for an activity that returns `true`. If none ever does, the question never appears and the use case does not return:
+
+  ```kotlin
+  ConsentDILibrary(
+      privacyPolicyUrl = "https://example.com/privacy",
+      isCrashReportingAvailable = !BuildConfig.DEBUG,
+      canShowOver = { activity -> activity is MainActivity },
+  )
+  ```
 
 **5. Show the switches in Settings.** The question says that the user can change their mind there, so this step is needed:
 
@@ -229,7 +238,7 @@ The Settings switches send no event.
 
 | Type | What it does |
 |---|---|
-| `ConsentDILibrary(privacyPolicyUrl, isCrashReportingAvailable, collectsWhenNotAsked = false, illustration)` | Koin library. |
+| `ConsentDILibrary(privacyPolicyUrl, isCrashReportingAvailable, collectsWhenNotAsked = false, canShowOver = { true }, illustration)` | Koin library. |
 | `ConsentInitializer` | androidx.startup initializer. |
 | `ConsentRemoteParams` | `all`: the parameters for `FeatureFlagDILibrary`. |
 | `RequestConsentUseCase` | Shows the question when the user has to be asked, and waits for the answer. |

@@ -1,5 +1,6 @@
 package com.raxdenstudios.platform.consent.di
 
+import androidx.activity.ComponentActivity
 import androidx.compose.runtime.Composable
 import com.raxdenstudios.platform.consent.di.module.ConsentDataDIModule
 import com.raxdenstudios.platform.consent.di.module.ConsentDomainDIModule
@@ -55,6 +56,9 @@ import com.raxdenstudios.platform.core.di.DIModule
  * @param collectsWhenNotAsked whether both services are on, also where the law asks for consent, for a user without an
  * answer while the question is turned off in Remote Config or its values have not arrived yet. `false` by default. With
  * `true` the app collects without permission there, so check it with a lawyer first. A saved "no" is always respected.
+ * @param canShowOver whether the question may cover an activity; every activity by default. An app with an activity
+ * that must never be covered, such as an alarm that rings, must return `false` for it: the question waits for another
+ * one. If no activity is ever accepted, the question never appears and `RequestConsentUseCase` does not return.
  * @param illustration picture above the title of the question; a muted shield by default.
  * @throws IllegalArgumentException if [privacyPolicyUrl] is blank.
  */
@@ -62,6 +66,7 @@ class ConsentDILibrary(
     private val privacyPolicyUrl: String,
     private val isCrashReportingAvailable: Boolean,
     private val collectsWhenNotAsked: Boolean = false,
+    private val canShowOver: (ComponentActivity) -> Boolean = { true },
     private val illustration: @Composable () -> Unit = { ConsentIllustration() },
 ) : DILibrary {
 
@@ -74,6 +79,6 @@ class ConsentDILibrary(
     override fun getModules(): List<DIModule> = listOf(
         ConsentDataDIModule(isCrashReportingAvailable),
         ConsentDomainDIModule(collectsWhenNotAsked),
-        ConsentUIDIModule(privacyPolicyUrl, illustration),
+        ConsentUIDIModule(privacyPolicyUrl, canShowOver, illustration),
     )
 }

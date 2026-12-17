@@ -1,5 +1,6 @@
 package com.raxdenstudios.platform.consent.di.module
 
+import androidx.activity.ComponentActivity
 import androidx.compose.runtime.Composable
 import com.google.firebase.analytics.FirebaseAnalytics
 import com.raxdenstudios.platform.consent.ui.consent.ConsentEventDelegate
@@ -28,6 +29,7 @@ import org.koin.dsl.module
 
 internal class ConsentUIDIModule(
     private val privacyPolicyUrl: String,
+    private val canShowOver: (ComponentActivity) -> Boolean,
     private val illustration: @Composable () -> Unit,
 ) : DIModule {
 
@@ -59,6 +61,7 @@ internal class ConsentUIDIModule(
         factory<ConsentPrompt> {
             ConsentPromptImpl(
                 activities = get(),
+                canShowOver = canShowOver,
                 illustration = illustration,
                 themeProvider = getOrNull() ?: DefaultThemeProvider(),
             )

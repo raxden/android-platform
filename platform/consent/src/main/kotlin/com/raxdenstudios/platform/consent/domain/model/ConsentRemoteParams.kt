@@ -10,7 +10,8 @@ import com.raxdenstudios.platform.featureflag.domain.model.StringRemoteParam
  * - `consent_screen_enabled` (boolean, default `false`): the question only appears when it is `true`. With `false` it
  *   never does, whatever the other parameters say: it is the same as the mode `off`.
  * - `consent_mode` (text, default `region`): `region` asks where the law says, `everyone` asks in every country and
- *   `off` asks nobody. With `off`, collection stays off where the law asks for consent.
+ *   `off` asks nobody. With `off`, collection stays off where the law asks for consent, unless the app sets
+ *   `collectsWhenNotAsked`.
  * - `consent_extra_countries` (text, default empty): country codes such as `BR,CA` to treat like the region of the
  *   law.
  * - `consent_version` (number, default `1`): when it goes up, everyone with an older answer is asked again.

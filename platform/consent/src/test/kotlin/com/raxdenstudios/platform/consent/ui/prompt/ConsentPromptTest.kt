@@ -134,7 +134,10 @@ internal class ConsentPromptTest {
         every { stringProvider.getString(R.string.consent_open_link_error) } returns LINK_ERROR
         koin = startKoin {
             modules(
-                ConsentUIDIModule(PRIVACY_POLICY_URL) { Box(Modifier.size(24.dp).testTag(ILLUSTRATION_TAG)) }.get(),
+                ConsentUIDIModule(
+                    PRIVACY_POLICY_URL,
+                    { it !is AlarmActivity },
+                ) { Box(Modifier.size(24.dp).testTag(ILLUSTRATION_TAG)) }.get(),
                 module {
                     single { getConsentOptionsUseCase }
                     single { saveConsentUseCase }
@@ -190,6 +193,7 @@ internal class ConsentPromptTest {
             launchApp()
             val untracked = ConsentPromptImpl(
                 ConsentActivities(),
+                canShowOver = { true },
                 illustration = {},
                 themeProvider = DefaultThemeProvider(),
             )
@@ -207,6 +211,7 @@ internal class ConsentPromptTest {
             launchApp()
             val untracked = ConsentPromptImpl(
                 ConsentActivities(),
+                canShowOver = { true },
                 illustration = {},
                 themeProvider = DefaultThemeProvider(),
             )
@@ -358,6 +363,83 @@ internal class ConsentPromptTest {
         result.cancel()
     }
 
+    @Test
+    fun `Given a rejected activity is on screen When the question is requested Then it waits for an accepted one`() {
+        val alarm = Robolectric.buildActivity(AlarmActivity::class.java).setup().get()
+
+        showPrompt()
+        composeRule.waitForIdle()
+        composeRule.onNodeWithTag(ConsentTestTags.SCREEN).assertDoesNotExist()
+        assertEquals(1, content(alarm).childCount)
+        val app = launchApp()
+        composeRule.waitForIdle()
+
+        composeRule.onNodeWithTag(ConsentTestTags.SCREEN).assertIsDisplayed()
+        assertEquals(2, content(app).childCount)
+        assertEquals(1, content(alarm).childCount)
+    }
+
+    @Test
+    fun `Given the question is on an accepted activity When it is destroyed behind a rejected one Then it waits`() {
+        launchApp()
+        val first = controller
+        showPrompt()
+        composeRule.waitForIdle()
+        composeRule.onNodeWithTag(ConsentTestTags.SCREEN).assertIsDisplayed()
+        val alarm = Robolectric.buildActivity(AlarmActivity::class.java).setup().get()
+
+        first.pause().stop().destroy()
+        composeRule.waitForIdle()
+
+        composeRule.onNodeWithTag(ConsentTestTags.SCREEN).assertDoesNotExist()
+        assertEquals(1, content(alarm).childCount)
+        val app = launchApp()
+        composeRule.waitForIdle()
+        composeRule.onNodeWithTag(ConsentTestTags.SCREEN).assertIsDisplayed()
+        assertEquals(2, content(app).childCount)
+        assertEquals(1, content(alarm).childCount)
+    }
+
+    @Test
+    fun `Given the filter throws When the question is shown Then it returns an unknown failure and draws nothing`() =
+        runTest {
+            val tracked = ConsentActivities().apply { startTracking() }
+            val app = launchApp()
+            tracked.onResumed(app)
+            val throwing = ConsentPromptImpl(
+                tracked,
+                canShowOver = { error("filter failed") },
+                illustration = {},
+                themeProvider = DefaultThemeProvider(),
+            )
+
+            val result = throwing.show()
+
+            assertTrue(result.value is Failure.Unknown)
+            composeRule.waitForIdle()
+            composeRule.onNodeWithTag(ConsentTestTags.SCREEN).assertDoesNotExist()
+            assertEquals(1, content(app).childCount)
+        }
+
+    @Test
+    fun `Given it waits for an accepted activity When the caller is cancelled Then it ends and nothing is drawn`() {
+        val alarm = Robolectric.buildActivity(AlarmActivity::class.java).setup().get()
+        val job = showPrompt()
+        composeRule.waitForIdle()
+        assertTrue(job.isActive)
+
+        job.cancel()
+        composeRule.waitForIdle()
+        val app = launchApp()
+        composeRule.waitForIdle()
+
+        assertTrue(job.isCancelled)
+        assertFalse(job.isActive)
+        composeRule.onNodeWithTag(ConsentTestTags.SCREEN).assertDoesNotExist()
+        assertEquals(1, content(alarm).childCount)
+        assertEquals(1, content(app).childCount)
+    }
+
     private fun ComposeTestRule.onToggle(
         tag: String,
     ) = onNode(isToggleable() and hasAnyAncestor(hasTestTag(tag)), useUnmergedTree = true)
@@ -372,6 +454,16 @@ internal class ConsentPromptTest {
                 BackHandler { appBackCount++ }
                 Box(Modifier.testTag(APP_TAG)) { Text("app") }
             }
+        }
+    }
+
+    internal class AlarmActivity : ComponentActivity() {
+
+        override fun onCreate(
+            savedInstanceState: Bundle?,
+        ) {
+            super.onCreate(savedInstanceState)
+            setContent { Text("alarm") }
         }
     }
 
