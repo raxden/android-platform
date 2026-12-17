@@ -1,6 +1,6 @@
 # platform-featureflag
 
-This module turns app features on or off from the server, and tunes numbers and texts, without a new release.
+This module turns app features on or off from the server, and tunes numbers and texts, and runs A/B tests, without a new release.
 It uses Firebase Remote Config. Back to the [root README](../../README.md).
 
 The app declares its flags and parameters. The library sets their defaults, fetches the remote values once per process, and answers reads. A read never fails.
@@ -16,8 +16,9 @@ getRemoteParamUseCase(GetRemoteParamUseCase.Params(EconomyParam.COINS_PER_PUZZLE
 |---|---|---|
 | Flag (`FeatureFlag`) | A boolean Remote Config parameter with a `key` and a `defaultValue`. The app declares it, usually as an enum. | `PODCASTS(key = "podcasts_enabled", defaultValue = false)` |
 | Param (`RemoteParam<T>`) | A typed parameter: `LongRemoteParam`, `DoubleRemoteParam` or `StringRemoteParam`. | `COINS_PER_PUZZLE(key = "sb_coins_per_puzzle", defaultValue = 5)` |
+| Experiment (`Experiment<V>`) | An A/B test: one text parameter with a different value per group. It has no default value. See [Experiments](#experiments). | `exp_button_color` with `control` and `green` |
 | Fetch (`FetchFeatureFlagsUseCase`) | Sets the defaults, fetches the remote values and activates them. Once per process. | Run by `FeatureFlagInitializer` |
-| Read | `IsFeatureFlagEnabledUseCase` and `GetRemoteParamUseCase`. Both always succeed. On any error they answer the default. | `Answer.Success(true)` |
+| Read | `IsFeatureFlagEnabledUseCase`, `GetRemoteParamUseCase` and `GetExperimentVariantUseCase`. They always succeed. On any error they answer the default (`NotAssigned` for an experiment). | `Answer.Success(true)` |
 | Minimum fetch interval | How long fetched values stay cached. The app sets it. | 0 in debug, 1 hour in release |
 
 ## Set up
@@ -67,12 +68,14 @@ override fun provideLibs(): List<DILibrary> = listOf(
         flags = AppFeatureFlag.entries,
         minimumFetchInterval = if (BuildConfig.DEBUG) Duration.ZERO else 1.hours,
         params = EconomyParam.entries, // optional, default is emptyList()
+        experiments = listOf(ButtonColorExperiment), // optional, default is emptyList()
     ),
     // ...
 )
 ```
 
 The constructor throws `IllegalArgumentException` if the interval is negative, if a param key is repeated, or if a param key equals a flag key.
+It also throws if an experiment key is repeated or equals a flag or param key, or if an experiment has a blank or repeated variant value.
 The interval is cut to whole seconds. With a zero interval in debug, a console change shows on the next launch.
 
 **4. Fetch at app start.** Add `FeatureFlagInitializer` to the androidx.startup provider. The app does not write its own initializer:
@@ -112,6 +115,8 @@ val coins: Long = getRemoteParamUseCase(
 
 ## What a read answers
 
+This table is for flags and params. Experiments have [their own](#what-the-app-does-with-the-answer).
+
 | Situation | Answer |
 |---|---|
 | A remote value was activated (now or in an earlier process) | The remote value. |
@@ -144,6 +149,84 @@ Param:
 3. Create the parameter in the console with the same key. Use type Number for `Long` and `Double`, and String for `String`.
 4. Read it with `GetRemoteParamUseCase`. Clamp it if it has a valid range.
 
+## Experiments
+
+An experiment is an A/B test made with Firebase A/B Testing. Each group gets a different text in one Remote Config parameter.
+You can stop the test, or give the winner to everyone, from the Firebase console. No new app version is needed.
+
+The library only reads the group. It sends no analytics and stores nothing on the device. Firebase keeps the same group for each installation, and the app sends its own exposure event.
+
+### Declare
+
+One enum for the groups and one object for the test. `value` is the exact text set in the console:
+
+```kotlin
+enum class ButtonColorVariant(
+    override val value: String,
+) : ExperimentVariant {
+
+    CONTROL(value = "control"),
+    GREEN(value = "green"),
+}
+
+data object ButtonColorExperiment : Experiment<ButtonColorVariant> {
+    override val key: String = "exp_button_color"
+    override val variants: List<ButtonColorVariant> = ButtonColorVariant.entries
+}
+```
+
+Add it to `experiments` of `FeatureFlagDILibrary`. The library checks the keys and values there. It never registers an in-app default for an experiment.
+
+### Read
+
+```kotlin
+val assignment = getExperimentVariantUseCase(
+    GetExperimentVariantUseCase.Params(ButtonColorExperiment),
+).getValueOrDefault(ExperimentAssignment.NotAssigned)
+
+when (assignment) {
+    is ExperimentAssignment.Assigned -> {
+        show(assignment.variant)
+        tracker.buttonColorExposed(assignment.variant) // the app's own event
+    }
+    ExperimentAssignment.NotAssigned -> show(ButtonColorVariant.CONTROL) // no event
+}
+```
+
+Read once per screen and keep the result. The first fetch can end after the 2 second wait, so a later read can answer a group when the first one answered `NotAssigned`.
+
+### What the app does with the answer
+
+| Situation | Answer | The app |
+|---|---|---|
+| A remote value was activated (now or in an earlier process) and it matches a variant | `Assigned(variant)` | Shows the variant and sends the exposure event. |
+| No remote value: first launch offline, fetch too slow, or no value for this user in the console | `NotAssigned` | Shows its control. Sends no event. |
+| The remote text is blank or matches no variant (upper and lower case matter) | `NotAssigned` | Shows its control. Sends no event. |
+
+`NotAssigned` is not the control group. These users are out of the test. If the app sends the exposure event for them, the results are wrong.
+
+**Exposure event.** The app sends it with its own tracker when the user sees the variant, not when the app starts. Use the same event name for all the groups.
+
+### Create the experiment in the console
+
+1. Publish an app version that has the experiment and its exposure event.
+2. Open Remote Config and create a String parameter with the experiment `key`. Set its default value to **Use in-app default**. Then users out of the test get no remote value, so they are `NotAssigned`. With a text like `control` as the default value, they would look like a group.
+3. Open A/B Testing and create a Remote Config experiment.
+4. Targeting: choose the app and the first version that has the experiment. To check a group on a test device, use its Firebase installation ID.
+5. Exposure: choose the percentage of users. The console starts with a low value (5 %), so check it.
+6. Activation event: choose the app's exposure event, so only users who saw the test count in the results. It cannot also be the goal.
+7. Goals: choose the metric to improve.
+8. Variants: choose the parameter and give one `value` to each group. **Baseline** starts as *(no change)*: change it to the control text (for example `control`). If you leave *(no change)*, its users get no remote value, so they are `NotAssigned` and the test has no control group.
+9. Save, then select **Publish changes** to start the experiment. *Save* alone keeps it only in that browser tab.
+
+### Stop it or roll out the winner
+
+- **Stop:** stop the experiment in A/B Testing. Users go back to the parameter value. With *Use in-app default* they are `NotAssigned`, so they see the control.
+- **Roll out the winner:** choose **Roll out variant** in the experiment, then review and publish the change in Remote Config. The users that match the targeting of the test get `Assigned(winner)`. To give it to everyone, set the winner text as the default value of the parameter.
+
+Each device sees the change after its next fetch, normally at the next app start, when the minimum fetch interval has passed.
+When the test is over, make the winner the normal code in a later version and delete the experiment. Keep the parameter in the console while old app versions still read it.
+
 ## Tests in apps
 
 The library has no test artifact. Use mockk in tests:
@@ -154,6 +237,10 @@ private val getRemoteParamUseCase: GetRemoteParamUseCase = mockk()
 coEvery {
     getRemoteParamUseCase(GetRemoteParamUseCase.Params(EconomyParam.COINS_PER_PUZZLE))
 } returns Answer.Success(7L)
+
+coEvery {
+    getExperimentVariantUseCase(GetExperimentVariantUseCase.Params(ButtonColorExperiment))
+} returns Answer.Success(ExperimentAssignment.Assigned(ButtonColorVariant.GREEN))
 ```
 
 ## Public API
@@ -162,10 +249,14 @@ coEvery {
 |---|---|
 | `FeatureFlag` | Interface for flags (`key`, `defaultValue`). |
 | `RemoteParam<T>` | Sealed base of params. Apps implement `LongRemoteParam`, `DoubleRemoteParam` or `StringRemoteParam`. |
-| `FeatureFlagDILibrary(flags, minimumFetchInterval, params = emptyList())` | Koin library. It binds the three use cases. |
+| `Experiment<V>` | Interface for A/B tests (`key`, `variants`). |
+| `ExperimentVariant` | Interface for the groups of a test (`value`). |
+| `ExperimentAssignment<V>` | Answer of an experiment: `Assigned(variant)` or `NotAssigned`. |
+| `FeatureFlagDILibrary(flags, minimumFetchInterval, params = emptyList(), experiments = emptyList())` | Koin library. It binds the four use cases. |
 | `FetchFeatureFlagsUseCase` | Fetches and activates the remote values. |
 | `IsFeatureFlagEnabledUseCase` | Reads a flag. |
 | `GetRemoteParamUseCase` | Reads a param. |
+| `GetExperimentVariantUseCase` | Reads the group of an experiment. |
 | `FeatureFlagInitializer` | androidx.startup initializer. It fetches once per process. |
 
 Firebase types stay inside the library. `FirebaseRemoteConfig` is not bound in Koin, so it does not clash with an app binding.

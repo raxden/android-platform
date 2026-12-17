@@ -12,6 +12,9 @@ import com.raxdenstudios.platform.core.data.ext.awaitUnitAnswer
 import com.raxdenstudios.platform.core.domain.ext.toUnknownError
 import com.raxdenstudios.platform.core.domain.model.Failure
 import com.raxdenstudios.platform.featureflag.domain.model.DoubleRemoteParam
+import com.raxdenstudios.platform.featureflag.domain.model.Experiment
+import com.raxdenstudios.platform.featureflag.domain.model.ExperimentAssignment
+import com.raxdenstudios.platform.featureflag.domain.model.ExperimentVariant
 import com.raxdenstudios.platform.featureflag.domain.model.FeatureFlag
 import com.raxdenstudios.platform.featureflag.domain.model.LongRemoteParam
 import com.raxdenstudios.platform.featureflag.domain.model.RemoteParam
@@ -23,7 +26,7 @@ import kotlin.time.Duration
 import kotlin.time.Duration.Companion.seconds
 
 /**
- * The [FeatureFlag] and [RemoteParam] values, backed by Firebase Remote Config.
+ * The [FeatureFlag] and [RemoteParam] values and the [Experiment] groups, backed by Firebase Remote Config.
  *
  * [fetchAndActivate] runs once per process at app start: it sets the in-app defaults from the
  * default value of every registered flag and param (in a single call), applies the minimum fetch
@@ -34,7 +37,8 @@ import kotlin.time.Duration.Companion.seconds
  * A read made while the first activation is still in flight waits for it, at most
  * [FIRST_ACTIVATION_TIMEOUT] counted from that read. Once one read has timed out, or the activation
  * has finished (successfully or not), no later read waits: reads answer the last activated value, or
- * the flag's or param's default when none was ever fetched.
+ * the flag's or param's default when none was ever fetched. An experiment has no default: it answers
+ * [ExperimentAssignment.NotAssigned].
  *
  * Single instance: it holds the first activation gate and the timed-out mark shared by every read.
  */
@@ -60,6 +64,16 @@ internal interface FeatureFlagRemoteDataSource {
     suspend fun <T : Any> getParam(
         param: RemoteParam<T>,
     ): Answer<T, Failure>
+
+    /**
+     * Reads the group of this installation in [experiment], with the same first activation wait as
+     * [isEnabled]. Only a value that came from the backend counts as a group: an in-app default, or a
+     * text that matches none of the experiment's variants, is [ExperimentAssignment.NotAssigned].
+     * Fails only when reading the value throws.
+     */
+    suspend fun <V : ExperimentVariant> getExperimentAssignment(
+        experiment: Experiment<V>,
+    ): Answer<ExperimentAssignment<V>, Failure>
 }
 
 /**
@@ -105,6 +119,14 @@ internal class FeatureFlagRemoteDataSourceImpl(
             .thenFailure { error -> error.toUnknownError("Error reading remote param ${param.key}") }
     }
 
+    override suspend fun <V : ExperimentVariant> getExperimentAssignment(
+        experiment: Experiment<V>,
+    ): Answer<ExperimentAssignment<V>, Failure> {
+        awaitFirstActivation()
+        return coRunCatching { readAssignment(experiment) }
+            .thenFailure { error -> error.toUnknownError("Error reading experiment ${experiment.key}") }
+    }
+
     private suspend fun applyDefaults(): Answer<Unit, Failure> = remoteConfig.setDefaultsAsync(buildDefaults())
         .awaitUnitAnswer("Error setting feature flag defaults")
 
@@ -145,6 +167,21 @@ internal class FeatureFlagRemoteDataSourceImpl(
             is StringRemoteParam -> value.asString()
         }
         return typed as T
+    }
+
+    // Only a REMOTE source is a group given by Firebase: a DEFAULT or STATIC one would count users that are
+    // not in the test.
+    private fun <V : ExperimentVariant> readAssignment(
+        experiment: Experiment<V>,
+    ): ExperimentAssignment<V> {
+        val text = remoteConfig.getValue(experiment.key)
+            .takeIf { value -> value.source == FirebaseRemoteConfig.VALUE_SOURCE_REMOTE }
+            ?.asString()
+            .orEmpty()
+        return experiment.variants
+            .firstOrNull { variant -> text.isNotBlank() && variant.value == text }
+            ?.let { variant -> ExperimentAssignment.Assigned(variant) }
+            ?: ExperimentAssignment.NotAssigned
     }
 
     private fun buildDefaults(): Map<String, Any> = flags.associate { flag -> flag.key to flag.defaultValue } +
