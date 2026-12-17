@@ -3,7 +3,9 @@ package com.raxdenstudios.platform.engagement.domain
 import com.raxdenstudios.commons.core.Answer
 import com.raxdenstudios.platform.core.domain.model.Failure
 import com.raxdenstudios.platform.device.inapp.InAppShareResult
+import com.raxdenstudios.platform.device.inapp.isNoResumedActivity
 import com.raxdenstudios.platform.engagement.data.repository.EngagementDataRepository
+import com.raxdenstudios.platform.engagement.data.tracker.EngagementTracker
 import com.raxdenstudios.platform.engagement.domain.model.EngagementData
 import com.raxdenstudios.platform.engagement.domain.model.EngagementPolicy
 import com.raxdenstudios.platform.engagement.domain.model.ReviewState
@@ -36,8 +38,12 @@ internal class EngagementUseCaseImplTest {
     private val shareAppUseCase: ShareAppUseCase = mockk()
     private val engagementDataRepository: EngagementDataRepository = mockk()
     private val engagementEligibility: EngagementEligibility = mockk()
+    private val engagementTracker: EngagementTracker = mockk(relaxed = true)
 
     private val failure = Failure.Network.Unknown("error")
+
+    /** The failure `InAppShare.launch` returns when the app has no resumed activity. */
+    private val noResumedActivityFailure = Failure.ResourceNotFound("No resumed activity attached")
 
     /**
      * In-memory stand-in for the persisted state: the repository mock applies every update
@@ -71,6 +77,7 @@ internal class EngagementUseCaseImplTest {
         shareAppUseCase = shareAppUseCase,
         engagementDataRepository = engagementDataRepository,
         engagementEligibility = engagementEligibility,
+        engagementTracker = engagementTracker,
         engagementPolicy = policy,
         firstInstallTimeMillis = { installTime },
         currentTimeMillis = { clock },
@@ -268,6 +275,62 @@ internal class EngagementUseCaseImplTest {
         assertFalse(storedData.share.hasShared)
         assertEquals(initial.copy(counts = mapOf("app_opened" to 3), pendingPromptAt = NOW), storedData)
         coVerify(exactly = 2) { engagementDataRepository.updateEngagementData(any()) }
+        verify(exactly = 0) { engagementTracker.shareDeferred(any()) }
+    }
+
+    @Test
+    fun `Given share has no resumed activity When invoked Then prompt is kept pending and deferral is tracked`() =
+        runTest {
+            val initial = EngagementData(review = ReviewState(ratedAt = 1L), counts = mapOf("app_opened" to 2))
+            storedData = initial
+            every { engagementEligibility.isEligible(any(), any()) } returns true
+            coEvery { shareAppUseCase(any()) } returns Answer.Failure(noResumedActivityFailure)
+
+            val result = useCase(EngagementUseCase.Params("app_opened"))
+
+            assertTrue(noResumedActivityFailure.isNoResumedActivity())
+            assertEquals(Answer.Success(EngagementResult.ShareNotChosen), result)
+            assertEquals(initial.copy(counts = mapOf("app_opened" to 3), pendingPromptAt = NOW), storedData)
+            verify(exactly = 1) { engagementTracker.shareDeferred("app_opened") }
+        }
+
+    @Test
+    fun `Given review unavailable and share has no resumed activity When invoked Then deferral is tracked`() = runTest {
+        every { engagementEligibility.isEligible(any(), any()) } returns true
+        coEvery { rateAppUseCase(any()) } returns Answer.Success(true)
+        coEvery { shareAppUseCase(any()) } returns Answer.Failure(noResumedActivityFailure)
+
+        val result = useCase(EngagementUseCase.Params("app_opened"))
+
+        assertEquals(Answer.Success(EngagementResult.ReviewUnavailable), result)
+        assertEquals(NOW, storedData.pendingPromptAt)
+        verify(exactly = 1) { engagementTracker.shareDeferred("app_opened") }
+    }
+
+    @Test
+    fun `Given share has no resumed activity and pending cannot be stored When invoked Then deferral is not tracked`() =
+        runTest {
+            every { engagementEligibility.isEligible(any(), any()) } returns true
+            storedData = EngagementData(review = ReviewState(ratedAt = 1L))
+            coEvery { shareAppUseCase(any()) } coAnswers {
+                coEvery { engagementDataRepository.updateEngagementData(any()) } returns Answer.Failure(failure)
+                Answer.Failure(noResumedActivityFailure)
+            }
+
+            val result = useCase(EngagementUseCase.Params("app_opened"))
+
+            assertEquals(Answer.Failure(failure), result)
+            verify(exactly = 0) { engagementTracker.shareDeferred(any()) }
+        }
+
+    @Test
+    fun `Given share prompt shown When invoked Then deferral is not tracked`() = runTest {
+        every { engagementEligibility.isEligible(any(), any()) } returns true
+        storedData = EngagementData(review = ReviewState(ratedAt = 1L))
+
+        useCase(EngagementUseCase.Params("app_opened"))
+
+        verify(exactly = 0) { engagementTracker.shareDeferred(any()) }
     }
 
     @Test
@@ -289,6 +352,7 @@ internal class EngagementUseCaseImplTest {
             coVerify(exactly = 3) { engagementDataRepository.updateEngagementData(any()) }
             assertEquals(2, storedData.counts["app_opened"])
             assertEquals(NOW, storedData.pendingPromptAt)
+            verify(exactly = 0) { engagementTracker.shareDeferred(any()) }
 
             gate.complete(Unit)
             assertEquals(Answer.Success(EngagementResult.ReviewLaunched), first.await())

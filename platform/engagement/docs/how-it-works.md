@@ -32,6 +32,7 @@ flowchart TD
 - The counter always goes up, inside a database transaction.
 - Nothing is shown in the first 3 days after install. Milestones in this period are counted but not kept pending.
 - A prompt only launches on a resumed activity. An activity in the background counts as none.
+- When the share prompt is kept pending because there is no resumed activity, the engine logs `engagement_share_deferred`. See [Analytics events](#analytics-events).
 
 ## Rules that prevent nagging
 
@@ -66,6 +67,19 @@ A share decline is "Not now", or accepting the question and then closing the sha
 | `ReviewUnavailable` | The review could not start and nothing was shared. |
 | `ShareChosen` | The user picked an app to share with. |
 | `ShareNotChosen` | The user declined or closed the share prompt, or it could not be shown. |
+
+## Analytics events
+
+The engine logs this Firebase Analytics event:
+
+| Event | Params | When |
+|---|---|---|
+| `engagement_share_deferred` | `origin`: the origin of the call | The share prompt could not be shown because the app had no resumed activity (for example, it was in the background), and it was marked as pending. |
+
+It is logged on every call that ends this way, not once per pending prompt, so it does not count the number of deferred prompts.
+It is not logged for other reasons the prompt could not be shown, or when a call is deferred because another prompt is on screen.
+In this case `InAppShare.launch` does not log `in_app_share_failed`, so a background trigger is not counted as a share failure.
+The other share events (`in_app_share_*`) come from `InAppShare`. See [In-app review and share](../../device/docs/in-app-review-and-share.md#analytics-events).
 
 ## See also
 

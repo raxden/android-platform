@@ -23,13 +23,13 @@ If it is a milestone (or a recent one is pending) and the policy allows it, the 
 
 More detail:
 
-- [How it works](docs/how-it-works.md): the flow, the rules and the results.
+- [How it works](docs/how-it-works.md): the flow, the rules, the results and the analytics events.
 - [Examples](docs/examples.md): six cases with timelines.
 - [Stored data](docs/data.md): `EngagementData`, the database and backup.
 
 ## Set up
 
-1. Load the libraries. `DeviceDILibrary` gives `InAppReview` and `InAppShare`.
+1. Load the libraries. `DeviceDILibrary` gives `InAppReview`, `InAppShare` and the `FirebaseAnalytics` used for the engine's events.
 
     ```kotlin
     override fun provideLibs(): List<DILibrary> = listOf(

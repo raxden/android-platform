@@ -21,7 +21,8 @@ import com.raxdenstudios.platform.engagement.di.module.EngagementDIModule
  * ## Setup
  *
  * Load this library together with `DeviceDILibrary`, which provides the `InAppReview` and
- * `InAppShare` helpers it depends on:
+ * `InAppShare` helpers it depends on, and the `FirebaseAnalytics` instance its events
+ * (`engagement_share_deferred`) are logged with:
  *
  * ```kotlin
  * override fun provideLibs(): List<DILibrary> = listOf(
