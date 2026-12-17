@@ -1,0 +1,17 @@
+<?xml version="1.0" encoding="utf-8"?>
+<resources>
+    <string name="consent_title">Voulez-vous nous aider à nous améliorer ?</string>
+    <string name="consent_message">Avec votre autorisation, nous utilisons Google Firebase pour collecter des statistiques d’utilisation et des rapports de plantage. Ils nous aident à corriger les problèmes et à améliorer l’application.</string>
+    <string name="consent_change_later">L’application fonctionne de la même façon si vous refusez. Vous pouvez changer d’avis à tout moment dans Paramètres.</string>
+    <string name="consent_reject">Non merci</string>
+    <string name="consent_accept">Accepter</string>
+    <string name="consent_choose_separately">Choisir séparément</string>
+    <string name="consent_save">Enregistrer mon choix</string>
+    <string name="consent_settings_title">Confidentialité</string>
+    <string name="consent_analytics">Statistiques d’utilisation</string>
+    <string name="consent_analytics_description">Comment vous utilisez l’application, par exemple les écrans que vous ouvrez</string>
+    <string name="consent_crash_reports">Rapports de plantage</string>
+    <string name="consent_crash_reports_description">Détails techniques en cas de problème dans l’application</string>
+    <string name="consent_privacy_policy">Politique de confidentialité</string>
+    <string name="consent_open_link_error">Aucune application sur ce téléphone ne peut ouvrir le lien</string>
+</resources>

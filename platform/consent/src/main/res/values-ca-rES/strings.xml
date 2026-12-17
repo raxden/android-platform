@@ -1,0 +1,17 @@
+<?xml version="1.0" encoding="utf-8"?>
+<resources>
+    <string name="consent_title">Ens ajudes a millorar?</string>
+    <string name="consent_message">Amb el teu permís, fem servir Google Firebase per recollir estadístiques d’ús i informes d’errors. Ens ajuden a corregir problemes i a millorar l’aplicació.</string>
+    <string name="consent_change_later">L’aplicació funciona igual si dius que no. Pots canviar d’opinió quan vulguis a Configuració.</string>
+    <string name="consent_reject">No, gràcies</string>
+    <string name="consent_accept">Accepta</string>
+    <string name="consent_choose_separately">Tria per separat</string>
+    <string name="consent_save">Desa la meva elecció</string>
+    <string name="consent_settings_title">Privacitat</string>
+    <string name="consent_analytics">Estadístiques d’ús</string>
+    <string name="consent_analytics_description">Com fas servir l’aplicació, com ara les pantalles que obres</string>
+    <string name="consent_crash_reports">Informes d’errors</string>
+    <string name="consent_crash_reports_description">Detalls tècnics quan alguna cosa falla a l’aplicació</string>
+    <string name="consent_privacy_policy">Política de privadesa</string>
+    <string name="consent_open_link_error">Cap app d\'aquest telèfon pot obrir l\'enllaç</string>
+</resources>

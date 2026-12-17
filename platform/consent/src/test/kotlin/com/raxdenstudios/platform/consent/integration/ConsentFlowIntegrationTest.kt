@@ -1,0 +1,425 @@
+package com.raxdenstudios.platform.consent.integration
+
+import android.content.SharedPreferences
+import com.raxdenstudios.commons.core.Answer
+import com.raxdenstudios.platform.consent.data.datasource.local.ConsentLaunchLocalDataSourceImpl
+import com.raxdenstudios.platform.consent.data.datasource.local.ConsentLocalDataSourceImpl
+import com.raxdenstudios.platform.consent.data.datasource.local.ConsentPolicyLocalDataSourceImpl
+import com.raxdenstudios.platform.consent.data.datasource.local.DeviceCountryLocalDataSource
+import com.raxdenstudios.platform.consent.data.datasource.local.TimeZoneCountryLocalDataSourceImpl
+import com.raxdenstudios.platform.consent.data.datasource.remote.ConsentServicesDataSource
+import com.raxdenstudios.platform.consent.data.repository.ConsentRepositoryImpl
+import com.raxdenstudios.platform.consent.domain.ApplyConsentUseCase
+import com.raxdenstudios.platform.consent.domain.ApplyConsentUseCaseImpl
+import com.raxdenstudios.platform.consent.domain.GetConsentOptionsUseCase
+import com.raxdenstudios.platform.consent.domain.GetConsentOptionsUseCaseImpl
+import com.raxdenstudios.platform.consent.domain.ObserveConsentStateUseCase
+import com.raxdenstudios.platform.consent.domain.ObserveConsentStateUseCaseImpl
+import com.raxdenstudios.platform.consent.domain.RefreshConsentPolicyUseCase
+import com.raxdenstudios.platform.consent.domain.RefreshConsentPolicyUseCaseImpl
+import com.raxdenstudios.platform.consent.domain.RegisterConsentLaunchUseCase
+import com.raxdenstudios.platform.consent.domain.RegisterConsentLaunchUseCaseImpl
+import com.raxdenstudios.platform.consent.domain.ResolveConsentRequirementUseCaseImpl
+import com.raxdenstudios.platform.consent.domain.SaveConsentUseCase
+import com.raxdenstudios.platform.consent.domain.SaveConsentUseCaseImpl
+import com.raxdenstudios.platform.consent.domain.model.Consent
+import com.raxdenstudios.platform.consent.domain.model.ConsentOptions
+import com.raxdenstudios.platform.consent.domain.model.ConsentRemoteParams
+import com.raxdenstudios.platform.consent.domain.model.ConsentState
+import com.raxdenstudios.platform.consent.domain.model.DeviceCountry
+import com.raxdenstudios.platform.consent.test.newSharedPreferences
+import com.raxdenstudios.platform.core.domain.model.Failure
+import com.raxdenstudios.platform.featureflag.domain.GetRemoteParamUseCase
+import kotlinx.coroutines.flow.first
+import kotlinx.coroutines.test.runTest
+import org.junit.Assert.assertEquals
+import org.junit.Before
+import org.junit.Test
+import org.junit.runner.RunWith
+import org.robolectric.RobolectricTestRunner
+import org.robolectric.annotation.Config
+
+/**
+ * Real data sources over real preferences and real use cases; only what the device and Firebase give is faked. Each
+ * `Process` is one start of the app: a new one is built over the same preferences.
+ */
+@RunWith(RobolectricTestRunner::class)
+@Config(sdk = [33])
+internal class ConsentFlowIntegrationTest {
+
+    private lateinit var sharedPreferences: SharedPreferences
+
+    private val remote = FakeRemoteConfig()
+
+    @Before
+    fun setUp() {
+        sharedPreferences = newSharedPreferences()
+    }
+
+    private fun startProcess(
+        country: DeviceCountry = DeviceCountry("ES", DeviceCountry.Source.SIM),
+    ) = Process(
+        sharedPreferences = sharedPreferences,
+        country = country,
+        remote = remote,
+    )
+
+    @Test
+    fun `Given the first start in the region with nothing saved Then collection is denied and the user is asked`() =
+        runTest {
+            val process = startProcess()
+
+            assertEquals(Answer.Success(ConsentState(Consent.denied, isPending = true)), process.state())
+        }
+
+    @Test
+    fun `Given the first start in the region When the consent is applied Then the services are turned off`() = runTest {
+        val process = startProcess()
+
+        process.apply(ApplyConsentUseCase.Params)
+
+        assertEquals(listOf(Consent.denied), process.services.applied)
+    }
+
+    @Test
+    fun `Given the first start outside the region with nothing saved Then collection is on and nobody is asked`() =
+        runTest {
+            val process = startProcess(country = DeviceCountry("US", DeviceCountry.Source.NETWORK))
+
+            assertEquals(Answer.Success(ConsentState(Consent.granted, isPending = false)), process.state())
+        }
+
+    @Test
+    fun `Given the user accepts When the app starts again Then collection is on and nobody is asked`() = runTest {
+        val first = startProcess()
+        first.save(SaveConsentUseCase.Params(Consent.granted))
+
+        val second = startProcess()
+
+        assertEquals(Answer.Success(ConsentState(Consent.granted, isPending = false)), second.state())
+        second.apply(ApplyConsentUseCase.Params)
+        assertEquals(listOf(Consent.granted), second.services.applied)
+    }
+
+    @Test
+    fun `Given the user accepts When saved Then the services are applied and the answer is the new state`() = runTest {
+        val process = startProcess()
+
+        process.save(SaveConsentUseCase.Params(Consent(analytics = true, crashReports = false)))
+
+        assertEquals(listOf(Consent(analytics = true, crashReports = false)), process.services.applied)
+        assertEquals(0, process.services.resets)
+        assertEquals(
+            Answer.Success(ConsentState(Consent(analytics = true, crashReports = false), isPending = false)),
+            process.state(),
+        )
+    }
+
+    @Test
+    fun `Given the user rejects When saved Then analytics is reset`() = runTest {
+        val process = startProcess()
+
+        process.save(SaveConsentUseCase.Params(Consent.denied))
+
+        assertEquals(1, process.services.resets)
+    }
+
+    @Test
+    fun `Given a refresh with consent_mode off When it runs Then the current process does not change`() = runTest {
+        val process = startProcess()
+        remote.mode = "off"
+
+        process.refresh(RefreshConsentPolicyUseCase.Params)
+
+        assertEquals(Answer.Success(ConsentState(Consent.denied, isPending = true)), process.state())
+    }
+
+    @Test
+    fun `Given consent_mode off saved and a new start in the region Then collection stays off and nobody is asked`() =
+        runTest {
+            remote.mode = "off"
+            startProcess().refresh(RefreshConsentPolicyUseCase.Params)
+
+            val next = startProcess()
+
+            assertEquals(Answer.Success(ConsentState(Consent.denied, isPending = false)), next.state())
+            next.apply(ApplyConsentUseCase.Params)
+            assertEquals(listOf(Consent.denied), next.services.applied)
+        }
+
+    @Test
+    fun `Given an all yes answer, then consent_mode off and a new version Then the region is never turned on`() =
+        runTest {
+            startProcess().save(SaveConsentUseCase.Params(Consent.granted))
+            remote.mode = "off"
+            remote.version = 2L
+            startProcess().refresh(RefreshConsentPolicyUseCase.Params)
+
+            val next = startProcess()
+
+            assertEquals(Answer.Success(ConsentState(Consent.denied, isPending = false)), next.state())
+        }
+
+    @Test
+    fun `Given an all yes answer, consent_mode off and a new version outside the region Then the answer is kept`() =
+        runTest {
+            val outside = DeviceCountry("US", DeviceCountry.Source.NETWORK)
+            startProcess(outside).save(SaveConsentUseCase.Params(Consent(analytics = true, crashReports = false)))
+            remote.mode = "off"
+            remote.version = 2L
+            startProcess(outside).refresh(RefreshConsentPolicyUseCase.Params)
+
+            val next = startProcess(outside)
+
+            assertEquals(
+                Answer.Success(ConsentState(Consent(analytics = true, crashReports = false), isPending = false)),
+                next.state(),
+            )
+        }
+
+    @Test
+    fun `Given an answer and a new version in mode region When the app starts again Then the user is asked again`() =
+        runTest {
+            startProcess().save(SaveConsentUseCase.Params(Consent.granted))
+            remote.version = 2L
+            startProcess().refresh(RefreshConsentPolicyUseCase.Params)
+
+            val next = startProcess()
+
+            assertEquals(Answer.Success(ConsentState(Consent.denied, isPending = true)), next.state())
+        }
+
+    @Test
+    fun `Given a new version and the user answers again When the app starts Then the new answer is valid`() = runTest {
+        remote.version = 2L
+        startProcess().refresh(RefreshConsentPolicyUseCase.Params)
+        startProcess().save(SaveConsentUseCase.Params(Consent.denied))
+
+        val next = startProcess()
+
+        assertEquals(Answer.Success(ConsentState(Consent.denied, isPending = false)), next.state())
+    }
+
+    @Test
+    fun `Given an extra country with a Brazilian SIM When the policy is saved Then the next start asks`() = runTest {
+        val brazil = DeviceCountry("BR", DeviceCountry.Source.SIM)
+        assertEquals(Answer.Success(ConsentState(Consent.granted, isPending = false)), startProcess(brazil).state())
+        remote.extraCountries = "br"
+        startProcess(brazil).refresh(RefreshConsentPolicyUseCase.Params)
+
+        assertEquals(Answer.Success(ConsentState(Consent.denied, isPending = true)), startProcess(brazil).state())
+    }
+
+    @Test
+    fun `Given an answer of RadioSquare without a version When the app starts Then it is valid`() = runTest {
+        sharedPreferences.edit().putString("data_collection_consent", """{"analytics":true,"crashReports":false}""")
+            .commit()
+
+        val process = startProcess()
+
+        assertEquals(
+            Answer.Success(ConsentState(Consent(analytics = true, crashReports = false), isPending = false)),
+            process.state(),
+        )
+    }
+
+    @Test
+    fun `Given a refresh that cannot read Remote Config When it runs Then the saved policy stays`() = runTest {
+        startProcess().save(SaveConsentUseCase.Params(Consent.granted))
+        remote.version = 3L
+        startProcess().refresh(RefreshConsentPolicyUseCase.Params)
+        remote.fails = true
+
+        val result = startProcess().refresh(RefreshConsentPolicyUseCase.Params)
+
+        assertEquals(true, result is Answer.Failure)
+        assertEquals(Answer.Success(ConsentState(Consent.denied, isPending = true)), startProcess().state())
+    }
+
+    @Test
+    fun `Given consent_show_on_launch 3 saved When the app starts three times Then the user is asked in the third`() =
+        runTest {
+            remote.showOnLaunch = 3L
+            startProcess().refresh(RefreshConsentPolicyUseCase.Params)
+            val denied = Answer.Success(ConsentState(Consent.denied, isPending = false))
+            val asked = Answer.Success(ConsentState(Consent.denied, isPending = true))
+
+            val launch1 = startProcess().also { it.registerLaunch(RegisterConsentLaunchUseCase.Params) }
+            val launch2 = startProcess().also { it.registerLaunch(RegisterConsentLaunchUseCase.Params) }
+            val launch3 = startProcess()
+
+            assertEquals(denied, launch1.state())
+            assertEquals(denied, launch2.state())
+            assertEquals(asked, launch3.state())
+        }
+
+    @Test
+    fun `Given a value received in the first process When it runs Then it applies only in the second process`() =
+        runTest {
+            val first = startProcess()
+            remote.showOnLaunch = 3L
+
+            first.refresh(RefreshConsentPolicyUseCase.Params)
+
+            assertEquals(Answer.Success(ConsentState(Consent.denied, isPending = true)), first.state())
+            assertEquals(Answer.Success(ConsentState(Consent.denied, isPending = false)), startProcess().state())
+        }
+
+    @Test
+    fun `Given processes without an activity When the app starts again Then the launch is not counted`() = runTest {
+        remote.showOnLaunch = 2L
+        startProcess().refresh(RefreshConsentPolicyUseCase.Params)
+
+        repeat(3) { startProcess().state() }
+
+        assertEquals(Answer.Success(ConsentState(Consent.denied, isPending = false)), startProcess().state())
+    }
+
+    @Test
+    fun `Given the launch is not reached When the consent is applied Then the services are turned off`() = runTest {
+        remote.showOnLaunch = 5L
+        startProcess().refresh(RefreshConsentPolicyUseCase.Params)
+        val process = startProcess()
+
+        process.apply(ApplyConsentUseCase.Params)
+
+        assertEquals(listOf(Consent.denied), process.services.applied)
+    }
+
+    @Test
+    fun `Given a process that registers its launch twice When the next one starts Then it counts once`() = runTest {
+        remote.showOnLaunch = 2L
+        startProcess().refresh(RefreshConsentPolicyUseCase.Params)
+        val first = startProcess()
+        first.registerLaunch(RegisterConsentLaunchUseCase.Params)
+        first.registerLaunch(RegisterConsentLaunchUseCase.Params)
+
+        assertEquals(
+            Answer.Success(ConsentState(Consent.denied, isPending = true)),
+            startProcess().state(),
+        )
+        assertEquals(
+            Answer.Success(ConsentState(Consent.denied, isPending = false)),
+            first.state(),
+        )
+    }
+
+    @Test
+    fun `Given the separate choices are opened in the region Then nothing is collected until the save`() = runTest {
+        val process = startProcess()
+        val options = (process.getOptions(GetConsentOptionsUseCase.Params) as Answer.Success).value
+
+        assertEquals(ConsentOptions(), options)
+        assertEquals(Answer.Success(ConsentState(Consent.denied, isPending = true)), process.state())
+        assertEquals(emptyList<Consent>(), process.services.applied)
+
+        process.save(SaveConsentUseCase.Params(Consent(options.isAnalyticsOn, options.isCrashReportsOn)))
+
+        assertEquals(listOf(Consent.granted), process.services.applied)
+        assertEquals(Answer.Success(ConsentState(Consent.granted, isPending = false)), process.state())
+    }
+
+    @Test
+    fun `Given consent_choose_separately false received in the first process Then it applies in the second`() =
+        runTest {
+            val first = startProcess()
+            remote.chooseSeparately = "false"
+            remote.analyticsDefault = "false"
+
+            first.refresh(RefreshConsentPolicyUseCase.Params)
+
+            assertEquals(
+                Answer.Success(ConsentOptions()),
+                first.getOptions(GetConsentOptionsUseCase.Params),
+            )
+            assertEquals(
+                Answer.Success(ConsentOptions(canChooseSeparately = false, isAnalyticsOn = false)),
+                startProcess().getOptions(GetConsentOptionsUseCase.Params),
+            )
+        }
+
+    private class Process(
+        sharedPreferences: SharedPreferences,
+        country: DeviceCountry,
+        remote: GetRemoteParamUseCase,
+    ) {
+
+        val services = FakeServices()
+
+        private val repository = ConsentRepositoryImpl(
+            consentLocalDataSource = ConsentLocalDataSourceImpl(sharedPreferences),
+            policyLocalDataSource = ConsentPolicyLocalDataSourceImpl(sharedPreferences),
+            launchLocalDataSource = ConsentLaunchLocalDataSourceImpl(sharedPreferences),
+            deviceCountryLocalDataSource = FakeDeviceCountry(country),
+            timeZoneCountryLocalDataSource = TimeZoneCountryLocalDataSourceImpl(timeZoneId = { "America/New_York" }),
+            servicesDataSource = services,
+        )
+        private val observe: ObserveConsentStateUseCase = ObserveConsentStateUseCaseImpl(
+            repository = repository,
+            resolveConsentRequirementUseCase = ResolveConsentRequirementUseCaseImpl(repository),
+        )
+
+        val apply: ApplyConsentUseCase = ApplyConsentUseCaseImpl(observe, repository)
+        val save: SaveConsentUseCase = SaveConsentUseCaseImpl(repository)
+        val getOptions: GetConsentOptionsUseCase = GetConsentOptionsUseCaseImpl(repository)
+        val registerLaunch: RegisterConsentLaunchUseCase = RegisterConsentLaunchUseCaseImpl(repository)
+        val refresh: RefreshConsentPolicyUseCase = RefreshConsentPolicyUseCaseImpl(remote, repository)
+
+        suspend fun state(): Answer<ConsentState, Failure> = observe(ObserveConsentStateUseCase.Params).first()
+    }
+
+    private class FakeDeviceCountry(
+        private val country: DeviceCountry,
+    ) : DeviceCountryLocalDataSource {
+
+        override suspend fun getDeviceCountry(): Answer<DeviceCountry, Failure> = Answer.Success(country)
+    }
+
+    private class FakeServices : ConsentServicesDataSource {
+
+        val applied = mutableListOf<Consent>()
+        var resets = 0
+
+        override suspend fun apply(
+            consent: Consent,
+        ): Answer<Unit, Failure> {
+            applied += consent
+            return Answer.Success(Unit)
+        }
+
+        override suspend fun resetAnalytics(): Answer<Unit, Failure> {
+            resets++
+            return Answer.Success(Unit)
+        }
+    }
+
+    private class FakeRemoteConfig : GetRemoteParamUseCase {
+
+        var mode = "region"
+        var extraCountries = ""
+        var version = 1L
+        var showOnLaunch = 1L
+        var chooseSeparately = "true"
+        var analyticsDefault = "true"
+        var crashReportsDefault = "true"
+        var fails = false
+
+        @Suppress("UNCHECKED_CAST")
+        override suspend fun <T : Any> invoke(
+            params: GetRemoteParamUseCase.Params<T>,
+        ): Answer<T, Failure> {
+            if (fails) return Answer.Failure(Failure.Unknown("remote config failed"))
+            val value: Any = when (params.param) {
+                ConsentRemoteParams.Mode -> mode
+                ConsentRemoteParams.ExtraCountries -> extraCountries
+                ConsentRemoteParams.Version -> version
+                ConsentRemoteParams.ShowOnLaunch -> showOnLaunch
+                ConsentRemoteParams.ChooseSeparately -> chooseSeparately
+                ConsentRemoteParams.AnalyticsDefault -> analyticsDefault
+                ConsentRemoteParams.CrashReportsDefault -> crashReportsDefault
+                else -> error("Unexpected param ${params.param}")
+            }
+            return Answer.Success(value as T)
+        }
+    }
+}

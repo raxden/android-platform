@@ -1,0 +1,17 @@
+<?xml version="1.0" encoding="utf-8"?>
+<resources>
+    <string name="consent_title">Quer ajudar-nos a melhorar?</string>
+    <string name="consent_message">Com a sua autorização, utilizamos o Google Firebase para recolher estatísticas de utilização e relatórios de falhas. Ajudam-nos a corrigir problemas e a melhorar a aplicação.</string>
+    <string name="consent_change_later">A aplicação funciona da mesma forma se disser que não. Pode mudar de ideias a qualquer momento em Definições.</string>
+    <string name="consent_reject">Não, obrigado</string>
+    <string name="consent_accept">Aceitar</string>
+    <string name="consent_choose_separately">Escolher separadamente</string>
+    <string name="consent_save">Guardar a minha escolha</string>
+    <string name="consent_settings_title">Privacidade</string>
+    <string name="consent_analytics">Estatísticas de utilização</string>
+    <string name="consent_analytics_description">Como utiliza a aplicação, por exemplo os ecrãs que abre</string>
+    <string name="consent_crash_reports">Relatórios de falhas</string>
+    <string name="consent_crash_reports_description">Dados técnicos quando algo corre mal na aplicação</string>
+    <string name="consent_privacy_policy">Política de privacidade</string>
+    <string name="consent_open_link_error">Nenhuma aplicação neste telemóvel consegue abrir a ligação</string>
+</resources>

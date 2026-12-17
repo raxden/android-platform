@@ -1,0 +1,17 @@
+<?xml version="1.0" encoding="utf-8"?>
+<resources>
+    <string name="consent_title">Will you help us improve?</string>
+    <string name="consent_message">With your permission, we use Google Firebase to collect usage statistics and crash reports. They help us fix problems and improve the app.</string>
+    <string name="consent_change_later">The app works the same if you say no. You can change your mind at any time in Settings.</string>
+    <string name="consent_reject">No, thanks</string>
+    <string name="consent_accept">Accept</string>
+    <string name="consent_choose_separately">Choose separately</string>
+    <string name="consent_save">Save my choice</string>
+    <string name="consent_settings_title">Privacy</string>
+    <string name="consent_analytics">Usage statistics</string>
+    <string name="consent_analytics_description">How you use the app, such as the screens you open</string>
+    <string name="consent_crash_reports">Crash reports</string>
+    <string name="consent_crash_reports_description">Technical details when something goes wrong in the app</string>
+    <string name="consent_privacy_policy">Privacy policy</string>
+    <string name="consent_open_link_error">No app on this phone can open the link</string>
+</resources>
