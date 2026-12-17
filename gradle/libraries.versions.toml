@@ -378,6 +378,7 @@ platform-network = { module = "com.raxdenstudios:platform-network" }
 platform-featureflag = { module = "com.raxdenstudios:platform-featureflag" }
 platform-notification = { module = "com.raxdenstudios:platform-notification" }
 platform-games = { module = "com.raxdenstudios:platform-games" }
+platform-consent = { module = "com.raxdenstudios:platform-consent" }
 platform-auth = { module = "com.raxdenstudios:platform-auth" }
 
 # -------------------------------------------------------------------

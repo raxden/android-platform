@@ -1,4 +1,4 @@
-package com.raxdenstudios.platform.device.modal
+package com.raxdenstudios.platform.ui.modal
 
 import android.view.ViewGroup
 import androidx.activity.ComponentActivity
@@ -25,7 +25,7 @@ import kotlinx.coroutines.CompletableDeferred
  * the view. The [ViewCompositionStrategy.DisposeOnViewTreeLifecycleDestroyed] strategy alone would not
  * dispose on view removal and would leave the window blocking the activity.
  */
-internal class ActivityModalHost(
+class ActivityModalHost(
     private val themeProvider: ThemeProvider,
 ) {
 

@@ -1,0 +1,17 @@
+<?xml version="1.0" encoding="utf-8"?>
+<resources>
+    <string name="consent_title">Help je ons om beter te worden?</string>
+    <string name="consent_message">Met jouw toestemming gebruiken we Google Firebase om gebruiksstatistieken en crashrapporten te verzamelen. Ze helpen ons problemen op te lossen en de app te verbeteren.</string>
+    <string name="consent_change_later">De app werkt hetzelfde als je nee zegt. Je kunt op elk moment van gedachten veranderen in Instellingen.</string>
+    <string name="consent_reject">Nee, bedankt</string>
+    <string name="consent_accept">Accepteren</string>
+    <string name="consent_choose_separately">Apart kiezen</string>
+    <string name="consent_save">Mijn keuze opslaan</string>
+    <string name="consent_settings_title">Privacy</string>
+    <string name="consent_analytics">Gebruiksstatistieken</string>
+    <string name="consent_analytics_description">Hoe je de app gebruikt, bijvoorbeeld de schermen die je opent</string>
+    <string name="consent_crash_reports">Crashrapporten</string>
+    <string name="consent_crash_reports_description">Technische gegevens als er iets misgaat in de app</string>
+    <string name="consent_privacy_policy">Privacybeleid</string>
+    <string name="consent_open_link_error">Geen enkele app op deze telefoon kan de link openen</string>
+</resources>

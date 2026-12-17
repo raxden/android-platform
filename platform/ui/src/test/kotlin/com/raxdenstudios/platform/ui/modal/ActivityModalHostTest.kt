@@ -1,4 +1,4 @@
-package com.raxdenstudios.platform.device.modal
+package com.raxdenstudios.platform.ui.modal
 
 import android.view.View
 import android.view.ViewGroup

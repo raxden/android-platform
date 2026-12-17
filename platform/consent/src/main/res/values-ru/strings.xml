@@ -1,0 +1,17 @@
+<?xml version="1.0" encoding="utf-8"?>
+<resources>
+    <string name="consent_title">Поможете нам стать лучше?</string>
+    <string name="consent_message">С вашего разрешения мы используем Google Firebase, чтобы собирать статистику использования и отчёты о сбоях. Они помогают нам исправлять ошибки и улучшать приложение.</string>
+    <string name="consent_change_later">Приложение работает так же, если вы откажетесь. Вы можете передумать в любой момент в настройках.</string>
+    <string name="consent_reject">Нет, спасибо</string>
+    <string name="consent_accept">Принять</string>
+    <string name="consent_choose_separately">Выбрать отдельно</string>
+    <string name="consent_save">Сохранить мой выбор</string>
+    <string name="consent_settings_title">Конфиденциальность</string>
+    <string name="consent_analytics">Статистика использования</string>
+    <string name="consent_analytics_description">Как вы пользуетесь приложением, например какие экраны открываете</string>
+    <string name="consent_crash_reports">Отчёты о сбоях</string>
+    <string name="consent_crash_reports_description">Технические данные, когда в приложении что-то идёт не так</string>
+    <string name="consent_privacy_policy">Политика конфиденциальности</string>
+    <string name="consent_open_link_error">На этом телефоне нет приложения, которое может открыть ссылку</string>
+</resources>

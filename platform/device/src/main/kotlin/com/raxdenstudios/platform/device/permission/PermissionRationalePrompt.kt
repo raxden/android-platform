@@ -7,8 +7,8 @@ import com.raxdenstudios.platform.core.domain.model.Failure
 import com.raxdenstudios.platform.device.domain.model.PermissionRationale
 import com.raxdenstudios.platform.device.inapp.isNoResumedActivity
 import com.raxdenstudios.platform.device.inapp.noResumedActivityFailure
-import com.raxdenstudios.platform.device.modal.ActivityModalHost
 import com.raxdenstudios.platform.ui.composable.Dialog
+import com.raxdenstudios.platform.ui.modal.ActivityModalHost
 import com.raxdenstudios.platform.ui.theme.ThemeProvider
 
 /**

@@ -37,7 +37,7 @@ import org.robolectric.annotation.Config
 import org.robolectric.shadows.ShadowDialog
 
 /**
- * End-to-end test of [PermissionRationalePromptImpl] with the real [ActivityModalHost][com.raxdenstudios.platform.device.modal.ActivityModalHost],
+ * End-to-end test of [PermissionRationalePromptImpl] with the real [ActivityModalHost][com.raxdenstudios.platform.ui.modal.ActivityModalHost],
  * [AttachedActivities] and a real resumed [ComponentActivity]. It covers what mocked views cannot: the dialog
  * is composed, a click completes the call, and the modal removes its own view from inside its click callback.
  */

@@ -1,0 +1,17 @@
+<?xml version="1.0" encoding="utf-8"?>
+<resources>
+    <string name="consent_title">Daha iyi olmamıza yardım eder misin?</string>
+    <string name="consent_message">İznin ile kullanım istatistiklerini ve çökme raporlarını toplamak için Google Firebase kullanıyoruz. Sorunları düzeltmemize ve uygulamayı geliştirmemize yardımcı olurlar.</string>
+    <string name="consent_change_later">Hayır dersen uygulama aynı şekilde çalışır. Fikrini istediğin zaman Ayarlar\'dan değiştirebilirsin.</string>
+    <string name="consent_reject">Hayır, teşekkürler</string>
+    <string name="consent_accept">Kabul et</string>
+    <string name="consent_choose_separately">Ayrı ayrı seç</string>
+    <string name="consent_save">Seçimimi kaydet</string>
+    <string name="consent_settings_title">Gizlilik</string>
+    <string name="consent_analytics">Kullanım istatistikleri</string>
+    <string name="consent_analytics_description">Uygulamayı nasıl kullandığın, örneğin açtığın ekranlar</string>
+    <string name="consent_crash_reports">Çökme raporları</string>
+    <string name="consent_crash_reports_description">Uygulamada bir şey ters gittiğinde teknik ayrıntılar</string>
+    <string name="consent_privacy_policy">Gizlilik politikası</string>
+    <string name="consent_open_link_error">Bu telefonda bağlantıyı açabilecek bir uygulama yok</string>
+</resources>

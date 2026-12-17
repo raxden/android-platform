@@ -1,0 +1,17 @@
+<?xml version="1.0" encoding="utf-8"?>
+<resources>
+    <string name="consent_title">Maukah Anda membantu kami menjadi lebih baik?</string>
+    <string name="consent_message">Dengan izin Anda, kami menggunakan Google Firebase untuk mengumpulkan statistik penggunaan dan laporan error. Data ini membantu kami memperbaiki masalah dan menyempurnakan aplikasi.</string>
+    <string name="consent_change_later">Aplikasi tetap berfungsi sama jika Anda menolak. Anda dapat mengubah pilihan kapan saja di Pengaturan.</string>
+    <string name="consent_reject">Tidak, terima kasih</string>
+    <string name="consent_accept">Terima</string>
+    <string name="consent_choose_separately">Pilih terpisah</string>
+    <string name="consent_save">Simpan pilihan saya</string>
+    <string name="consent_settings_title">Privasi</string>
+    <string name="consent_analytics">Statistik penggunaan</string>
+    <string name="consent_analytics_description">Cara Anda menggunakan aplikasi, seperti layar yang Anda buka</string>
+    <string name="consent_crash_reports">Laporan error</string>
+    <string name="consent_crash_reports_description">Detail teknis saat terjadi masalah di aplikasi</string>
+    <string name="consent_privacy_policy">Kebijakan privasi</string>
+    <string name="consent_open_link_error">Tidak ada aplikasi di ponsel ini yang dapat membuka tautan</string>
+</resources>
