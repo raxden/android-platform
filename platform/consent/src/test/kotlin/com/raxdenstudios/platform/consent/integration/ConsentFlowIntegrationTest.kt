@@ -56,6 +56,15 @@ internal class ConsentFlowIntegrationTest {
         sharedPreferences = newSharedPreferences()
     }
 
+    /** A process that already has the policy of a first process that received the screen enabled. */
+    private suspend fun startProcessWithRegionPolicy(
+        country: DeviceCountry = DeviceCountry("ES", DeviceCountry.Source.SIM),
+    ): Process {
+        remote.screenEnabled = "true"
+        startProcess(country).refresh(RefreshConsentPolicyUseCase.Params)
+        return startProcess(country)
+    }
+
     private fun startProcess(
         country: DeviceCountry = DeviceCountry("ES", DeviceCountry.Source.SIM),
     ) = Process(
@@ -65,20 +74,97 @@ internal class ConsentFlowIntegrationTest {
     )
 
     @Test
-    fun `Given the first start in the region with nothing saved Then collection is denied and the user is asked`() =
+    fun `Given a fresh install in the region Then in the first process nobody is asked and nothing is collected`() =
         runTest {
             val process = startProcess()
+
+            assertEquals(Answer.Success(ConsentState(Consent.denied, isPending = false)), process.state())
+            process.apply(ApplyConsentUseCase.Params)
+            assertEquals(listOf(Consent.denied), process.services.applied)
+        }
+
+    @Test
+    fun `Given the screen enabled with nothing saved in the region Then collection is denied and the user is asked`() =
+        runTest {
+            val process = startProcessWithRegionPolicy()
 
             assertEquals(Answer.Success(ConsentState(Consent.denied, isPending = true)), process.state())
         }
 
     @Test
-    fun `Given the first start in the region When the consent is applied Then the services are turned off`() = runTest {
-        val process = startProcess()
+    fun `Given the screen enabled in the region When the consent is applied Then the services are turned off`() =
+        runTest {
+            val process = startProcessWithRegionPolicy()
 
-        process.apply(ApplyConsentUseCase.Params)
+            process.apply(ApplyConsentUseCase.Params)
 
-        assertEquals(listOf(Consent.denied), process.services.applied)
+            assertEquals(listOf(Consent.denied), process.services.applied)
+        }
+
+    @Test
+    fun `Given the screen enabled in the first process Then it asks in the second with show_on_launch 1 and 2`() =
+        runTest {
+            listOf(1L, 2L).forEach { launch ->
+                sharedPreferences = newSharedPreferences()
+                remote.screenEnabled = "true"
+                remote.showOnLaunch = launch
+                val first = startProcess()
+                first.refresh(RefreshConsentPolicyUseCase.Params)
+                first.registerLaunch(RegisterConsentLaunchUseCase.Params)
+
+                assertEquals(
+                    "launch $launch",
+                    Answer.Success(ConsentState(Consent.denied, true)),
+                    startProcess().state(),
+                )
+            }
+        }
+
+    @Test
+    fun `Given the screen enabled in the first process Then it asks in the third with show_on_launch 3`() = runTest {
+        remote.screenEnabled = "true"
+        remote.showOnLaunch = 3L
+        val first = startProcess()
+        first.refresh(RefreshConsentPolicyUseCase.Params)
+        first.registerLaunch(RegisterConsentLaunchUseCase.Params)
+        val second = startProcess()
+        second.registerLaunch(RegisterConsentLaunchUseCase.Params)
+
+        assertEquals(Answer.Success(ConsentState(Consent.denied, isPending = false)), second.state())
+        assertEquals(Answer.Success(ConsentState(Consent.denied, isPending = true)), startProcess().state())
+    }
+
+    @Test
+    fun `Given the screen disabled in the first process Then nobody is asked in any later process`() = runTest {
+        remote.screenEnabled = "false"
+        val first = startProcess()
+        first.refresh(RefreshConsentPolicyUseCase.Params)
+        first.registerLaunch(RegisterConsentLaunchUseCase.Params)
+
+        repeat(3) {
+            val process = startProcess()
+            assertEquals(Answer.Success(ConsentState(Consent.denied, isPending = false)), process.state())
+            process.registerLaunch(RegisterConsentLaunchUseCase.Params)
+        }
+    }
+
+    @Test
+    fun `Given no Remote Config at all Then nobody is asked in any process`() = runTest {
+        remote.fails = true
+        repeat(3) {
+            val process = startProcess()
+            process.refresh(RefreshConsentPolicyUseCase.Params)
+            process.registerLaunch(RegisterConsentLaunchUseCase.Params)
+
+            assertEquals(Answer.Success(ConsentState(Consent.denied, isPending = false)), process.state())
+        }
+    }
+
+    @Test
+    fun `Given a fresh install outside the region Then it is granted and not asked`() = runTest {
+        val process = startProcess(DeviceCountry("US", DeviceCountry.Source.NETWORK))
+
+        assertEquals(Answer.Success(ConsentState(Consent.granted, isPending = false)), process.state())
     }
 
     @Test
@@ -126,7 +212,7 @@ internal class ConsentFlowIntegrationTest {
 
     @Test
     fun `Given a refresh with consent_mode off When it runs Then the current process does not change`() = runTest {
-        val process = startProcess()
+        val process = startProcessWithRegionPolicy()
         remote.mode = "off"
 
         process.refresh(RefreshConsentPolicyUseCase.Params)
@@ -211,6 +297,17 @@ internal class ConsentFlowIntegrationTest {
     }
 
     @Test
+    fun `Given an answer of RadioSquare and no saved policy When the app starts Then it stays applied`() = runTest {
+        sharedPreferences.edit().putString("data_collection_consent", """{"analytics":true,"crashReports":true}""")
+            .commit()
+        val process = startProcess()
+
+        assertEquals(Answer.Success(ConsentState(Consent.granted, isPending = false)), process.state())
+        process.apply(ApplyConsentUseCase.Params)
+        assertEquals(listOf(Consent.granted), process.services.applied)
+    }
+
+    @Test
     fun `Given an answer of RadioSquare without a version When the app starts Then it is valid`() = runTest {
         sharedPreferences.edit().putString("data_collection_consent", """{"analytics":true,"crashReports":false}""")
             .commit()
@@ -256,7 +353,7 @@ internal class ConsentFlowIntegrationTest {
     @Test
     fun `Given a value received in the first process When it runs Then it applies only in the second process`() =
         runTest {
-            val first = startProcess()
+            val first = startProcessWithRegionPolicy()
             remote.showOnLaunch = 3L
 
             first.refresh(RefreshConsentPolicyUseCase.Params)
@@ -306,7 +403,7 @@ internal class ConsentFlowIntegrationTest {
 
     @Test
     fun `Given the separate choices are opened in the region Then nothing is collected until the save`() = runTest {
-        val process = startProcess()
+        val process = startProcessWithRegionPolicy()
         val options = (process.getOptions(GetConsentOptionsUseCase.Params) as Answer.Success).value
 
         assertEquals(ConsentOptions(), options)
@@ -336,6 +433,79 @@ internal class ConsentFlowIntegrationTest {
                 Answer.Success(ConsentOptions(canChooseSeparately = false, isAnalyticsOn = false)),
                 startProcess().getOptions(GetConsentOptionsUseCase.Params),
             )
+        }
+
+    private val denied = Answer.Success(ConsentState(Consent.denied, isPending = false))
+    private val asked = Answer.Success(ConsentState(Consent.denied, isPending = true))
+    private val granted = Answer.Success(ConsentState(Consent.granted, isPending = false))
+
+    private suspend fun receiveInProcess1() {
+        startProcess().refresh(RefreshConsentPolicyUseCase.Params)
+    }
+
+    @Test
+    fun `Given the screen disabled in the first process Then from the second nobody is asked at any launch`() =
+        runTest {
+            val outside = DeviceCountry("US", DeviceCountry.Source.NETWORK)
+            listOf(1L, 2L, 3L).forEach { launch ->
+                sharedPreferences = newSharedPreferences()
+                remote.screenEnabled = "false"
+                remote.showOnLaunch = launch
+                receiveInProcess1()
+
+                val inRegion = startProcess()
+                assertEquals("launch $launch", denied, inRegion.state())
+                inRegion.apply(ApplyConsentUseCase.Params)
+                assertEquals(listOf(Consent.denied), inRegion.services.applied)
+                assertEquals("launch $launch", granted, startProcess(outside).state())
+            }
+        }
+
+    @Test
+    fun `Given a region policy When the screen is disabled remotely Then this process still asks`() = runTest {
+        val first = startProcessWithRegionPolicy()
+        remote.screenEnabled = "false"
+
+        first.refresh(RefreshConsentPolicyUseCase.Params)
+
+        assertEquals(asked, first.state())
+    }
+
+    @Test
+    fun `Given the screen disabled and a version rise Then from the second process nobody is asked`() = runTest {
+        startProcess().save(SaveConsentUseCase.Params(Consent.granted))
+        remote.screenEnabled = "false"
+        remote.version = 2L
+        receiveInProcess1()
+
+        assertEquals(denied, startProcess().state())
+        assertEquals(granted, startProcess(DeviceCountry("US", DeviceCountry.Source.NETWORK)).state())
+    }
+
+    @Test
+    fun `Given a saved yes and the screen disabled without a version rise Then the yes stays applied`() = runTest {
+        startProcess().save(SaveConsentUseCase.Params(Consent.granted))
+        remote.screenEnabled = "false"
+        receiveInProcess1()
+
+        val next = startProcess()
+
+        assertEquals(granted, next.state())
+        next.apply(ApplyConsentUseCase.Params)
+        assertEquals(listOf(Consent.granted), next.services.applied)
+    }
+
+    @Test
+    fun `Given the screen disabled and then enabled again Then the user is asked again from the next process`() =
+        runTest {
+            remote.screenEnabled = "false"
+            receiveInProcess1()
+            assertEquals(denied, startProcess().state())
+
+            remote.screenEnabled = "true"
+            startProcess().refresh(RefreshConsentPolicyUseCase.Params)
+
+            assertEquals(asked, startProcess().state())
         }
 
     private class Process(
@@ -395,6 +565,7 @@ internal class ConsentFlowIntegrationTest {
 
     private class FakeRemoteConfig : GetRemoteParamUseCase {
 
+        var screenEnabled = "true"
         var mode = "region"
         var extraCountries = ""
         var version = 1L
@@ -410,6 +581,7 @@ internal class ConsentFlowIntegrationTest {
         ): Answer<T, Failure> {
             if (fails) return Answer.Failure(Failure.Unknown("remote config failed"))
             val value: Any = when (params.param) {
+                ConsentRemoteParams.ScreenEnabled -> screenEnabled
                 ConsentRemoteParams.Mode -> mode
                 ConsentRemoteParams.ExtraCountries -> extraCountries
                 ConsentRemoteParams.Version -> version

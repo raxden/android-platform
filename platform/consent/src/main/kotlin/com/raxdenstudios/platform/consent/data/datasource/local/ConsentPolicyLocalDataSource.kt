@@ -32,7 +32,11 @@ internal class ConsentPolicyLocalDataSourceImpl(
     private val sharedPreferences: SharedPreferences,
 ) : ConsentPolicyLocalDataSource {
 
-    private val json = Json { ignoreUnknownKeys = true }
+    // The defaults are written too: changing one later must not change the meaning of a saved policy.
+    private val json = Json {
+        ignoreUnknownKeys = true
+        encodeDefaults = true
+    }
     private val policy: ConsentPolicy = sharedPreferences.getJson(POLICY_KEY, json) ?: ConsentPolicy()
 
     override suspend fun get(): Answer<ConsentPolicy, Failure> = Answer.Success(policy)

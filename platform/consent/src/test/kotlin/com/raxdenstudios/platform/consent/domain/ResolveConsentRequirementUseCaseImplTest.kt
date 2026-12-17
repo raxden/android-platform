@@ -31,7 +31,7 @@ internal class ResolveConsentRequirementUseCaseImplTest {
 
     @Before
     fun setUp() {
-        givenPolicy(ConsentPolicy())
+        givenPolicy(ConsentPolicy(mode = ConsentMode.REGION))
         givenTimeZoneCountry("US")
     }
 
@@ -143,7 +143,7 @@ internal class ResolveConsentRequirementUseCaseImplTest {
 
     @Test
     fun `Given a SIM of Brazil and BR as an extra country When resolved Then it is denied and pending`() = runTest {
-        givenPolicy(ConsentPolicy(extraCountries = setOf("BR")))
+        givenPolicy(ConsentPolicy(mode = ConsentMode.REGION, extraCountries = setOf("BR")))
         givenCountry("BR", DeviceCountry.Source.SIM)
 
         assertEquals(Answer.Success(ConsentState(denied, isPending = true)), resolve())
@@ -167,7 +167,7 @@ internal class ResolveConsentRequirementUseCaseImplTest {
 
     @Test
     fun `Given extra countries and a SIM of Spain When resolved Then Spain is still in the region`() = runTest {
-        givenPolicy(ConsentPolicy(extraCountries = setOf("BR", "CA")))
+        givenPolicy(ConsentPolicy(mode = ConsentMode.REGION, extraCountries = setOf("BR", "CA")))
         givenCountry("ES", DeviceCountry.Source.SIM)
 
         assertEquals(Answer.Success(ConsentState(denied, isPending = true)), resolve())
@@ -257,7 +257,7 @@ internal class ResolveConsentRequirementUseCaseImplTest {
 
     @Test
     fun `Given locale outside and the time zone is an extra country When resolved Then it is pending`() = runTest {
-        givenPolicy(ConsentPolicy(extraCountries = setOf("BR")))
+        givenPolicy(ConsentPolicy(mode = ConsentMode.REGION, extraCountries = setOf("BR")))
         givenCountry("US", DeviceCountry.Source.LOCALE)
         givenTimeZoneCountry("BR")
 
@@ -285,14 +285,28 @@ internal class ResolveConsentRequirementUseCaseImplTest {
     // The policy.
 
     @Test
-    fun `Given the policy cannot be read When resolved Then the mode is REGION`() = runTest {
+    fun `Given the policy cannot be read When resolved Then nobody is asked and the region is denied`() = runTest {
         coEvery { repository.getPolicy() } returns Answer.Failure(testFailure)
         givenCountry("ES", DeviceCountry.Source.NETWORK)
 
-        assertEquals(Answer.Success(ConsentState(denied, isPending = true)), resolve())
-
-        givenCountry("US", DeviceCountry.Source.NETWORK)
-
-        assertEquals(Answer.Success(ConsentState(granted, isPending = false)), resolve())
+        assertEquals(Answer.Success(ConsentState(denied, isPending = false)), resolve())
     }
+
+    @Test
+    fun `Given the policy cannot be read and an unknown country When resolved Then nobody is asked and it is denied`() =
+        runTest {
+            coEvery { repository.getPolicy() } returns Answer.Failure(testFailure)
+            givenCountry(DeviceCountry.FALLBACK_COUNTRY_CODE, DeviceCountry.Source.FALLBACK)
+
+            assertEquals(Answer.Success(ConsentState(denied, isPending = false)), resolve())
+        }
+
+    @Test
+    fun `Given the policy cannot be read and a country outside When resolved Then it is granted and not asked`() =
+        runTest {
+            coEvery { repository.getPolicy() } returns Answer.Failure(testFailure)
+            givenCountry("US", DeviceCountry.Source.NETWORK)
+
+            assertEquals(Answer.Success(ConsentState(granted, isPending = false)), resolve())
+        }
 }

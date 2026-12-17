@@ -84,17 +84,18 @@ To draw its own rows, an app uses `ObserveConsentStateUseCase` and `SaveConsentU
 | Missing step | Effect |
 |---|---|
 | Params in `FeatureFlagDILibrary` | The library still works. Values set in the console are read, and the others use the default. |
-| `ConsentInitializer` | Nothing is applied at start, and the Remote Config values are never used. On a new installation nothing is collected until the user answers. Where the app already collected, the services go on as they were. |
-| `FeatureFlagInitializer` | No new Remote Config value arrives. |
+| `ConsentInitializer` | Nothing is applied at start, and the Remote Config values are never used, so nobody is asked. On a new installation nothing is collected. Where the app already collected, the services go on as they were. |
+| `FeatureFlagInitializer` | No new Remote Config value arrives, so nobody is asked on a new installation. |
 | `ConsentGate` | Nobody is asked. In the region, collection stays off. |
 | `ConsentSettingsSection` | The user cannot change the answer. Do not publish the app like this. |
 
 ## Remote Config
 
-Create these parameters in the Firebase console. All of them are optional.
+Create these parameters in the Firebase console. Only `consent_screen_enabled` is needed: without it nobody is asked.
 
 | Key | Type | Default | Effect |
 |---|---|---|---|
+| `consent_screen_enabled` | Boolean | `false` | **Must be `true` for the question to appear.** With `false` it never appears, whatever the other parameters say. The same as `consent_mode = off`. |
 | `consent_mode` | String | `region` | `region`: ask where the law says. `everyone`: ask in every country. `off`: ask nobody. |
 | `consent_extra_countries` | String, such as `BR,CA` | empty | Adds countries to the region. It can never remove one. |
 | `consent_version` | Number | `1` | When it goes up, everyone with an older answer is asked again. |
@@ -113,16 +114,23 @@ What happens with a user who has not answered:
 
 - A saved answer always wins over the mode.
 - After `consent_version` goes up, an older answer does not count. Collection is off until the new answer, also outside the region. With `off` nobody is asked: outside the region the library keeps the old answer, and in the region collection is off.
-- Only `false` turns off a Boolean parameter. Any other value, such as `0` or `no`, counts as `true`.
+- A Boolean parameter only understands `true` and `false`. Any other value, such as `0` or `no`, counts as its default.
 - An unknown mode counts as `region`. Unknown countries are ignored. A version or a launch below 1 counts as 1.
-- **Values are used from the next start.** The library saves the values it receives and the start reads only the saved ones, so it never waits for the network. The very first start always uses `region`. If the fetch takes more than two seconds, the values can need one more start.
+- **Values are used from the next start.** The library saves the values it receives and the start reads only the saved ones, so it never waits for the network. The very first start has no saved value and asks nobody. If the fetch takes more than two seconds, the values can need one more start.
+
+### Turn the question on or off
+
+The question appears only with `consent_screen_enabled = true`. With `false` nobody is asked, whatever `consent_mode`, `consent_version` and `consent_show_on_launch` say.
+
+- In the region collection stays off for whoever has not said yes, and outside it is on. The switches of Settings still work.
+- **The first launch of a fresh installation never asks.** No Remote Config value is saved yet, so it uses `false`. With `true` in the console, the question appears from the second launch. Until then nothing is collected in the region.
 
 ### Ask on a later launch
 
 With `consent_show_on_launch = 3`, whoever has to be asked is not asked on launches 1 and 2.
 
 - **Nothing is collected while the question waits.** In the region, the first launches are not measured. Where nobody is asked, nothing changes.
-- **A fresh installation asks on launch 1 if it has to ask.** No Remote Config value is saved yet, so the first launch uses the default. A higher number only affects a user who closed the app without an answer, or who did not have to be asked on the first launch.
+- **A fresh installation is never asked on launch 1**, as no Remote Config value is saved yet. So `1` and `2` do the same there.
 - A launch is a process of the app that opens an activity. Coming back to an app that is still in memory is not a new launch. A process started by a notification, an alarm or a worker does not count.
 - The count starts with the first version of the app that has this module, also for users who update.
 - It also applies to a new question after `consent_version` goes up, but the count does not start again.
@@ -135,7 +143,7 @@ Both switches of "Choose separately" start on. Nothing is collected until the us
 They are not the switches of Settings, which always show what is collected now.
 
 **In the European Union and the United Kingdom a switch that is already on is not a valid consent** (recital 32 of the GDPR, and the Planet49 ruling, C-673/17).
-To start them off, set `consent_analytics_default` and `consent_crash_reports_default` to `false`. A fresh installation that asks on its first launch still uses `true`, because no Remote Config value is saved yet.
+To start them off, set `consent_analytics_default` and `consent_crash_reports_default` to `false`. This also works for new users, as the question never appears before the Remote Config values are saved.
 
 ## Who is in the region
 

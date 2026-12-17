@@ -25,11 +25,9 @@ internal data class ConsentOptions(
             analyticsDefault: String,
             crashReportsDefault: String,
         ): ConsentOptions = ConsentOptions(
-            canChooseSeparately = chooseSeparately.toOption(),
-            isAnalyticsOn = analyticsDefault.toOption(),
-            isCrashReportsOn = crashReportsDefault.toOption(),
+            canChooseSeparately = chooseSeparately.toRemoteBoolean(default = true),
+            isAnalyticsOn = analyticsDefault.toRemoteBoolean(default = true),
+            isCrashReportsOn = crashReportsDefault.toRemoteBoolean(default = true),
         )
-
-        private fun String.toOption(): Boolean = trim().lowercase().toBooleanStrictOrNull() ?: true
     }
 }

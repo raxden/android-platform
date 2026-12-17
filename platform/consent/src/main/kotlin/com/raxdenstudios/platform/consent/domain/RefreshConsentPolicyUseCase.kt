@@ -4,9 +4,11 @@ import com.raxdenstudios.commons.core.Answer
 import com.raxdenstudios.commons.core.ext.then
 import com.raxdenstudios.commons.coroutines.ext.coFlatMap
 import com.raxdenstudios.platform.consent.data.repository.ConsentRepository
+import com.raxdenstudios.platform.consent.domain.model.ConsentMode
 import com.raxdenstudios.platform.consent.domain.model.ConsentOptions
 import com.raxdenstudios.platform.consent.domain.model.ConsentPolicy
 import com.raxdenstudios.platform.consent.domain.model.ConsentRemoteParams
+import com.raxdenstudios.platform.consent.domain.model.toRemoteBoolean
 import com.raxdenstudios.platform.core.domain.SuspendUseCase
 import com.raxdenstudios.platform.core.domain.model.Failure
 import com.raxdenstudios.platform.featureflag.domain.GetRemoteParamUseCase
@@ -33,16 +35,22 @@ internal class RefreshConsentPolicyUseCaseImpl(
         params: RefreshConsentPolicyUseCase.Params,
     ): Answer<Unit, Failure> = readPolicy().coFlatMap { policy -> repository.savePolicy(policy) }
 
-    private suspend fun readPolicy(): Answer<ConsentPolicy, Failure> =
-        read(ConsentRemoteParams.Mode).coFlatMap { mode ->
-            read(ConsentRemoteParams.ExtraCountries).coFlatMap { extraCountries ->
-                read(ConsentRemoteParams.Version).coFlatMap { version ->
-                    read(ConsentRemoteParams.ShowOnLaunch).coFlatMap { showOnLaunch ->
-                        readOptions().then { options ->
-                            ConsentPolicy.from(mode, extraCountries, version, showOnLaunch, options)
-                        }
+    private suspend fun readPolicy(): Answer<ConsentPolicy, Failure> = readMode().coFlatMap { mode ->
+        read(ConsentRemoteParams.ExtraCountries).coFlatMap { extraCountries ->
+            read(ConsentRemoteParams.Version).coFlatMap { version ->
+                read(ConsentRemoteParams.ShowOnLaunch).coFlatMap { showOnLaunch ->
+                    readOptions().then { options ->
+                        ConsentPolicy.from(mode, extraCountries, version, showOnLaunch, options)
                     }
                 }
+            }
+        }
+    }
+
+    private suspend fun readMode(): Answer<String, Failure> =
+        read(ConsentRemoteParams.ScreenEnabled).coFlatMap { screenEnabled ->
+            read(ConsentRemoteParams.Mode).then { mode ->
+                if (screenEnabled.toRemoteBoolean(default = false)) mode else ConsentMode.OFF.key
             }
         }
 

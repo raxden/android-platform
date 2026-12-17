@@ -9,6 +9,7 @@ import com.raxdenstudios.platform.consent.domain.model.ConsentRemoteParams
 import com.raxdenstudios.platform.consent.test.testFailure
 import com.raxdenstudios.platform.core.domain.model.Failure
 import com.raxdenstudios.platform.featureflag.domain.GetRemoteParamUseCase
+import io.mockk.clearMocks
 import io.mockk.coEvery
 import io.mockk.coVerify
 import io.mockk.mockk
@@ -33,6 +34,7 @@ internal class RefreshConsentPolicyUseCaseImplTest {
         givenExtraCountries(Answer.Success(""))
         givenVersion(Answer.Success(1L))
         givenShowOnLaunch(Answer.Success(1L))
+        givenScreenEnabled(Answer.Success("true"))
         givenChooseSeparately(Answer.Success("true"))
         givenAnalyticsDefault(Answer.Success("true"))
         givenCrashReportsDefault(Answer.Success("true"))
@@ -65,6 +67,13 @@ internal class RefreshConsentPolicyUseCaseImplTest {
         coEvery { getRemoteParamUseCase(GetRemoteParamUseCase.Params(ConsentRemoteParams.ShowOnLaunch)) } returns answer
     }
 
+    private fun givenScreenEnabled(
+        answer: Answer<String, Failure>,
+    ) {
+        coEvery { getRemoteParamUseCase(GetRemoteParamUseCase.Params(ConsentRemoteParams.ScreenEnabled)) } returns
+            answer
+    }
+
     private fun givenChooseSeparately(
         answer: Answer<String, Failure>,
     ) {
@@ -88,7 +97,7 @@ internal class RefreshConsentPolicyUseCaseImplTest {
     }
 
     @Test
-    fun `Given the seven values When invoked Then the policy of them is saved`() = runTest {
+    fun `Given the eight values When invoked Then the policy of them is saved`() = runTest {
         givenMode(Answer.Success("everyone"))
         givenExtraCountries(Answer.Success("BR,CA"))
         givenVersion(Answer.Success(3L))
@@ -134,9 +143,86 @@ internal class RefreshConsentPolicyUseCaseImplTest {
 
     @Test
     fun `Given the defaults of Remote Config When invoked Then the default policy is saved`() = runTest {
+        givenScreenEnabled(Answer.Success(ConsentRemoteParams.ScreenEnabled.defaultValue))
+
         useCase(RefreshConsentPolicyUseCase.Params)
 
         coVerify(exactly = 1) { repository.savePolicy(ConsentPolicy()) }
+    }
+
+    @Test
+    fun `Given the screen is disabled and mode region When invoked Then the saved mode is OFF and the rest is kept`() =
+        runTest {
+            listOf("false", " FALSE ").forEach { text ->
+                givenScreenEnabled(Answer.Success(text))
+                givenMode(Answer.Success("region"))
+                givenExtraCountries(Answer.Success("BR"))
+                givenVersion(Answer.Success(3L))
+                givenShowOnLaunch(Answer.Success(4L))
+                givenAnalyticsDefault(Answer.Success("false"))
+
+                useCase(RefreshConsentPolicyUseCase.Params)
+
+                coVerify(exactly = 1) {
+                    repository.savePolicy(
+                        ConsentPolicy(
+                            mode = ConsentMode.OFF,
+                            extraCountries = setOf("BR"),
+                            version = 3,
+                            showOnLaunch = 4,
+                            options = ConsentOptions(isAnalyticsOn = false),
+                        ),
+                    )
+                }
+                clearMocks(repository, answers = false)
+                coEvery { repository.savePolicy(any()) } returns Answer.Success(Unit)
+            }
+        }
+
+    @Test
+    fun `Given the screen is disabled and mode everyone When invoked Then the saved mode is OFF`() = runTest {
+        givenScreenEnabled(Answer.Success("false"))
+        givenMode(Answer.Success("everyone"))
+
+        useCase(RefreshConsentPolicyUseCase.Params)
+
+        coVerify(exactly = 1) { repository.savePolicy(ConsentPolicy(mode = ConsentMode.OFF)) }
+    }
+
+    @Test
+    fun `Given the screen is enabled When invoked Then the mode is kept`() = runTest {
+        listOf("true", " TRUE ").forEach { text ->
+            givenScreenEnabled(Answer.Success(text))
+            givenMode(Answer.Success("everyone"))
+
+            useCase(RefreshConsentPolicyUseCase.Params)
+
+            coVerify(exactly = 1) { repository.savePolicy(ConsentPolicy(mode = ConsentMode.EVERYONE)) }
+            clearMocks(repository, answers = false)
+        }
+    }
+
+    @Test
+    fun `Given the screen text is empty or unknown When invoked Then the saved mode is OFF`() = runTest {
+        listOf("", "  ", "maybe", "1").forEach { text ->
+            givenScreenEnabled(Answer.Success(text))
+            givenMode(Answer.Success("everyone"))
+
+            useCase(RefreshConsentPolicyUseCase.Params)
+
+            coVerify(exactly = 1) { repository.savePolicy(ConsentPolicy(mode = ConsentMode.OFF)) }
+            clearMocks(repository, answers = false)
+        }
+    }
+
+    @Test
+    fun `Given the screen switch cannot be read When invoked Then nothing is saved`() = runTest {
+        givenScreenEnabled(Answer.Failure(testFailure))
+
+        val result = useCase(RefreshConsentPolicyUseCase.Params)
+
+        assertEquals(Answer.Failure(testFailure), result)
+        coVerify(exactly = 0) { repository.savePolicy(any()) }
     }
 
     @Test

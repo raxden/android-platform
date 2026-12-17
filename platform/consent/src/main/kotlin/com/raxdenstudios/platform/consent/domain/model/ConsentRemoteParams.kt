@@ -7,6 +7,8 @@ import com.raxdenstudios.platform.featureflag.domain.model.StringRemoteParam
 /**
  * Remote Config parameters that control who is asked for consent:
  *
+ * - `consent_screen_enabled` (boolean, default `false`): the question only appears when it is `true`. With `false` it
+ *   never does, whatever the other parameters say: it is the same as the mode `off`.
  * - `consent_mode` (text, default `region`): `region` asks where the law says, `everyone` asks in every country and
  *   `off` asks nobody. With `off`, collection stays off where the law asks for consent.
  * - `consent_extra_countries` (text, default empty): country codes such as `BR,CA` to treat like the region of the
@@ -36,6 +38,7 @@ object ConsentRemoteParams {
     /** Every parameter of the library, with its default value. */
     val all: List<RemoteParam<*>>
         get() = listOf(
+            ScreenEnabled,
             Mode,
             ExtraCountries,
             Version,
@@ -65,7 +68,12 @@ object ConsentRemoteParams {
         override val defaultValue: Long = ConsentPolicy.FIRST_LAUNCH.toLong()
     }
 
-    // Read as text: a boolean of the console is "true" or "false", and there is no boolean RemoteParam.
+    // This and the other booleans are read as text ("true" or "false"), as there is no boolean RemoteParam.
+    internal data object ScreenEnabled : StringRemoteParam {
+        override val key: String = "consent_screen_enabled"
+        override val defaultValue: String = false.toString()
+    }
+
     internal data object ChooseSeparately : StringRemoteParam {
         override val key: String = "consent_choose_separately"
         override val defaultValue: String = true.toString()
@@ -81,3 +89,8 @@ object ConsentRemoteParams {
         override val defaultValue: String = true.toString()
     }
 }
+
+/** Reads the text of a boolean parameter. What cannot be understood counts as [default]. */
+internal fun String.toRemoteBoolean(
+    default: Boolean,
+): Boolean = trim().lowercase().toBooleanStrictOrNull() ?: default

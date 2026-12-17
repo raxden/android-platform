@@ -11,7 +11,7 @@ internal class ConsentPolicyTest {
     fun `Given no arguments When created Then it is the default policy`() {
         val policy = ConsentPolicy()
 
-        assertEquals(ConsentMode.REGION, policy.mode)
+        assertEquals(ConsentMode.OFF, policy.mode)
         assertEquals(emptySet<String>(), policy.extraCountries)
         assertEquals(1, policy.version)
         assertEquals(1, policy.showOnLaunch)
@@ -19,7 +19,7 @@ internal class ConsentPolicyTest {
     }
 
     @Test
-    fun `Given the default values of Remote Config When the policy is built Then it is the default policy`() {
+    fun `Given the default values of Remote Config When the policy is built Then it is the region policy`() {
         val policy = ConsentPolicy.from(
             mode = ConsentRemoteParams.Mode.defaultValue,
             extraCountries = ConsentRemoteParams.ExtraCountries.defaultValue,
@@ -28,7 +28,7 @@ internal class ConsentPolicyTest {
             options = ConsentOptions(),
         )
 
-        assertEquals(ConsentPolicy(), policy)
+        assertEquals(ConsentPolicy(mode = ConsentMode.REGION), policy)
     }
 
     @Test

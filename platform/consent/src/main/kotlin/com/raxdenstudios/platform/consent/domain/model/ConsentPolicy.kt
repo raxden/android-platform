@@ -4,7 +4,8 @@ import kotlinx.serialization.Serializable
 import java.util.Locale
 
 /**
- * Who is asked for consent, as set in Remote Config. The default one is used until a remote one is received.
+ * Who is asked for consent, as set in Remote Config. Until a remote one is received the default one asks nobody, so
+ * a question that is turned off in the console never appears, not even on the first launch.
  *
  * @property extraCountries upper-case ISO 3166-1 alpha-2 codes treated like the region of the law. They can only add
  * countries to [ConsentRegion], never remove one.
@@ -14,7 +15,7 @@ import java.util.Locale
  */
 @Serializable
 internal data class ConsentPolicy(
-    val mode: ConsentMode = ConsentMode.REGION,
+    val mode: ConsentMode = ConsentMode.OFF,
     val extraCountries: Set<String> = emptySet(),
     val version: Int = FIRST_VERSION,
     val showOnLaunch: Int = FIRST_LAUNCH,

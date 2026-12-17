@@ -34,8 +34,9 @@ internal class ConsentPolicyLocalDataSourceImplTest {
     private fun createDataSource() = ConsentPolicyLocalDataSourceImpl(sharedPreferences = sharedPreferences)
 
     @Test
-    fun `Given nothing saved When the policy is read Then it is the default one`() = runTest {
+    fun `Given nothing saved When the policy is read Then it is the default one and nobody is asked`() = runTest {
         assertEquals(Answer.Success(ConsentPolicy()), createDataSource().get())
+        assertEquals(ConsentMode.OFF, (createDataSource().get() as Answer.Success).value.mode)
     }
 
     @Test
@@ -108,6 +109,24 @@ internal class ConsentPolicyLocalDataSourceImplTest {
         createDataSource().save(ConsentPolicy())
 
         assertEquals(Answer.Success(ConsentPolicy()), createDataSource().get())
+    }
+
+    @Test
+    fun `Given the default policy When it is saved Then the stored text has every field`() = runTest {
+        createDataSource().save(ConsentPolicy())
+
+        val stored = sharedPreferences.getString(POLICY_PREFERENCES_KEY, null).orEmpty()
+
+        listOf(
+            "\"mode\":\"OFF\"",
+            "\"extraCountries\":[]",
+            "\"version\":1",
+            "\"showOnLaunch\":1",
+            "\"options\":{",
+            "\"canChooseSeparately\":true",
+            "\"isAnalyticsOn\":true",
+            "\"isCrashReportsOn\":true",
+        ).forEach { field -> assertTrue("$field in $stored", stored.contains(field)) }
     }
 
     @Test
