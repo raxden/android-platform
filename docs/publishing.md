@@ -36,6 +36,8 @@ Modules and the BOM are released together.
    - `[Major]` makes a major bump.
    - `[Feature]` makes a minor bump.
    - Anything else makes a patch bump.
+
+   The case of the tag does not matter (`[feature]` works too). The whole word `major` or `minor` anywhere in the title also sets that bump (for example `[Fix] Minor: x`). `[Major]` is checked first, then `[Feature]`. The same rule is used by the `publishDryRun` job of `ci.yml`.
 3. The signed artifacts are built in a staging repository and uploaded to R2. The BOM goes last. Then `maven-metadata.xml` is created again.
 4. After a good upload, the bump commits and the BOM tag are pushed in one step. So `master` never has a version that was not published.
 5. The event `update-platform-bom` is sent to `android-convention` with the new BOM version.

@@ -128,7 +128,7 @@ jobs:
           echo "Workflow completed successfully"
 
   # Dry run of the Maven R2 publication for the changed library modules + BOM. It simulates what the
-  # release job will publish: versions are bumped locally (never pushed) from the PR title, then the staging
+  # release job will publish: versions are bumped locally (never pushed) from the PR title type ([Major], [Feature], otherwise patch), then the staging
   # repo is built and signed and checked against the public repo (a version already published fails).
   # Uploads nothing, needs no R2 credentials.
   publishDryRun:
@@ -157,6 +157,33 @@ jobs:
         if: ${{ steps.changed.outputs.hasModules == 'true' }}
         uses: raxden/android-github-actions/pr_info@master
 
+      # Same rule as the publish workflow (auto), first match wins:
+      #   1. title starts with [Major] (any case), or pr_info says major -> major
+      #   2. title starts with [Feature] (any case), or pr_info says minor -> minor
+      #   3. otherwise -> patch
+      - name: Resolve bump type
+        id: bump
+        if: ${{ steps.changed.outputs.hasModules == 'true' }}
+        shell: bash
+        env:
+          AUTO_BUMP: ${{ steps.pr_info.outputs.bump }}
+          PR_TITLE: ${{ steps.pr_info.outputs.title }}
+        run: |
+          set -euo pipefail
+
+          title="$(printf '%s' "$PR_TITLE" | tr '[:upper:]' '[:lower:]')"
+
+          if [[ "$title" == "[major]"* || "$AUTO_BUMP" == "major" ]]; then
+            bump="major"
+          elif [[ "$title" == "[feature]"* || "$AUTO_BUMP" == "minor" ]]; then
+            bump="minor"
+          else
+            bump="patch"
+          fi
+
+          echo "bump=$bump" >> "$GITHUB_OUTPUT"
+          echo "Bump: $bump"
+
       - name: Add BOM module
         id: modules
         if: ${{ steps.changed.outputs.hasModules == 'true' }}
@@ -175,7 +202,7 @@ jobs:
         if: ${{ steps.changed.outputs.hasModules == 'true' && steps.modules.outputs.modules != '[]' }}
         uses: raxden/android-github-actions/bump_module_version@master
         with:
-          version: ${{ steps.pr_info.outputs.bump }}
+          version: ${{ steps.bump.outputs.bump }}
           modules: ${{ steps.modules.outputs.modules }}
           push: 'false'
           git-branch: ${{ github.head_ref }}
@@ -186,7 +213,7 @@ jobs:
         if: ${{ steps.changed.outputs.hasModules == 'true' }}
         uses: raxden/android-github-actions/bump_module_version@master
         with:
-          version: ${{ steps.pr_info.outputs.bump }}
+          version: ${{ steps.bump.outputs.bump }}
           modules: '[":bom"]'
           push: 'false'
           git-branch: ${{ github.head_ref }}

@@ -28,13 +28,13 @@ on:
         default: 'Release'
 
       module-bump:
-        description: 'Version bump for the library modules: auto (from the PR title: [Major] major, [Feature] minor, otherwise patch), none (publish the current version), patch, minor or major'
+        description: 'Version bump for the library modules: auto (from the PR title: [Major] major, [Feature] minor, otherwise patch; the words major/minor in the title also count), none (publish the current version), patch, minor or major'
         type: choice
         options: [ auto, none, patch, minor, major ]
         default: auto
 
       bom-bump:
-        description: 'Version bump for the BOM: auto (from the PR title), none (publish the current version), patch, minor or major'
+        description: 'Version bump for the BOM: auto (same rule as the modules), none (publish the current version), patch, minor or major'
         type: choice
         options: [ auto, none, patch, minor, major ]
         default: auto
@@ -201,7 +201,12 @@ jobs:
         id: pr_info
         uses: raxden/android-github-actions/pr_info@master
 
-      # auto = bump inferred from the PR title ([Feature] Minor: ... -> minor). On push both are auto.
+      # auto = bump read from the PR title, first match wins:
+      #   1. starts with [Major] (any case), or pr_info says major -> major
+      #   2. starts with [Feature] (any case), or pr_info says minor -> minor
+      #   3. otherwise -> patch
+      # pr_info says major/minor when the title has the whole word (e.g. "[Fix] Minor: x", "Drop x (major)").
+      # On push both are auto.
       - name: Resolve bump types
         id: bump
         shell: bash
@@ -209,12 +214,25 @@ jobs:
           INPUT_MODULE_BUMP: ${{ github.event.inputs.module-bump || 'auto' }}
           INPUT_BOM_BUMP: ${{ github.event.inputs.bom-bump || 'auto' }}
           AUTO_BUMP: ${{ steps.pr_info.outputs.bump }}
+          PR_TITLE: ${{ steps.pr_info.outputs.title }}
         run: |
           set -euo pipefail
 
+          title="$(printf '%s' "$PR_TITLE" | tr '[:upper:]' '[:lower:]')"
+
+          auto_bump() {
+            if [[ "$title" == "[major]"* || "$AUTO_BUMP" == "major" ]]; then
+              echo major
+            elif [[ "$title" == "[feature]"* || "$AUTO_BUMP" == "minor" ]]; then
+              echo minor
+            else
+              echo patch
+            fi
+          }
+
           resolve() {
             case "$1" in
-              auto) echo "$AUTO_BUMP" ;;
+              auto) auto_bump ;;
               none | patch | minor | major) echo "$1" ;;
               *) echo "::error::Invalid bump '$1'" >&2; exit 1 ;;
             esac
