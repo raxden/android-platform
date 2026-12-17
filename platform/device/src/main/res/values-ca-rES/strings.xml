@@ -5,4 +5,13 @@
     <string name="in_app_share_prompt_message">Si t\'agrada, recomanar-la a algú és una gran ajuda perquè aquest petit projecte segueixi creixent. Gràcies per recolzar-lo!</string>
     <string name="in_app_share_prompt_positive">Comparteix %1$s</string>
     <string name="in_app_share_prompt_negative">Ara no</string>
+
+    <!-- in-app update -->
+    <string name="in_app_update_required_title">Actualització obligatòria</string>
+    <string name="in_app_update_required_message">Aquesta versió de %1$s ja no és compatible. Actualitza l\'aplicació per continuar utilitzant-la.</string>
+    <string name="in_app_update_required_action">Actualitza</string>
+    <string name="in_app_update_ready_title">Actualització preparada</string>
+    <string name="in_app_update_ready_message">S\'ha descarregat una nova versió de %1$s. Reinicia l\'aplicació per instal·lar-la.</string>
+    <string name="in_app_update_ready_restart">Reinicia</string>
+    <string name="in_app_update_ready_later">Més tard</string>
 </resources>

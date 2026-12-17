@@ -10,7 +10,7 @@ Back to the [root README](../../README.md).
 | Logging | `FirebaseCrashlyticsTree`, `TimberCoroutineLogger` | [Logging](docs/logging.md) |
 | Startup initializers | `TimberInitializer`, `CoroutineLoggerInitializer`, `CrashlyticsInitializer`, `FCMTokenInitializer` | [Startup initializers](docs/startup-initializers.md) |
 | Activity initializers | `PermissionsInitializer`, `EngagementPromptsInitializer`, `EngagementPromptsActivityFilter` | [Activity initializers](docs/activity-initializers.md) |
-| In-app update | `InAppUpdate`, `GetAppUpdateRequirementUseCase` | [In-app update](docs/in-app-update.md) |
+| In-app update | `RequestAppUpdateUseCase`, `InAppUpdate`, `GetAppUpdateRequirementUseCase` | [In-app update](docs/in-app-update.md) |
 | In-app review and share | `InAppReview`, `InAppShare` | [In-app review and share](docs/in-app-review-and-share.md) |
 | Permissions | `RequestPermissionWithRationaleUseCase`, `RequestPermissionUseCase`, `HasPermissionUseCase` | [Permissions](docs/permissions.md) |
 | FCM and notifications | `FCMMessagingService`, FCM use cases, `SendNotificationUseCase` | [FCM and notifications](docs/fcm-and-notifications.md) |
@@ -40,7 +40,7 @@ Do not bind these again in the app.
 | In-app | `InAppUpdate`, `InAppShare`, `InAppReview` (singletons), `InAppUpdateTracker`, `InAppShareTracker`, `InAppReviewTracker`. |
 | Permissions | `PermissionsManager` (singleton), `PermissionRepository`, `HasPermissionUseCase`, `RequestPermissionUseCase`, `RequestPermissionWithRationaleUseCase`. |
 | Location | `LocationRepository`, `GetLastLocationUseCase`. |
-| App | `GetAppVersionUseCase`, `GetLastAccessUseCase`, `UpdateLastAccessUseCase`, `GetAppUpdateRequirementUseCase`. |
+| App | `GetAppVersionUseCase`, `GetLastAccessUseCase`, `UpdateLastAccessUseCase`, `GetAppUpdateRequirementUseCase`, `RequestAppUpdateUseCase` (singleton). |
 | FCM and notifications | `GetFCMTokenUseCase`, `SaveFCMTokenUseCase`, `SubscribeFCMTopicUseCase`, `SendNotificationUseCase` and their repositories. |
 
 All use cases implement `SuspendUseCase` from [platform-core](../core/README.md). Their `Params` are listed here:
@@ -54,6 +54,8 @@ All use cases implement `SuspendUseCase` from [platform-core](../core/README.md)
 | `GetAppVersionUseCase` | `Params` | `String` (version name) |
 | `GetLastAccessUseCase` | `Params` | `Long` (epoch millis) |
 | `UpdateLastAccessUseCase` | `Params` | `Unit`. It saves the current time. |
+| `GetAppUpdateRequirementUseCase` | `Params` | `AppUpdateRequirement`: `None`, `Optional` or `Required` |
+| `RequestAppUpdateUseCase` | `Params` | `Unit`. It returns when the app can be used. |
 
 `Permission` and `PermissionResult` come from commons-permissions.
 The location use case needs the fine or coarse location permission. The app must ask for it first.
@@ -70,7 +72,8 @@ In a debuggable app:
 ## Strings
 
 The module has strings for the in-app share prompt (`in_app_share_prompt_title`, `_message`, `_positive`, `_negative`).
-They are translated to `ca-rES`, `de`, `en`, `es`, `fr`, `it`, `pt` and `ru`. An app can override them in its own `strings.xml`.
+It also has strings for the update screens (`in_app_update_required_*` and `in_app_update_ready_*`).
+They are translated to `ca-rES`, `de`, `en`, `es`, `fr`, `in`, `it`, `nl`, `pl`, `pt`, `pt-rPT`, `ru` and `tr`. An app can override them in its own `strings.xml`.
 
 The permission rationale modal has no strings here. The app gives them. See [Permissions](docs/permissions.md).
 

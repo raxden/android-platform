@@ -1,0 +1,17 @@
+<?xml version="1.0" encoding="utf-8"?>
+<resources>
+    <!-- in-app share prompt -->
+    <string name="in_app_share_prompt_title">%1$s uygulamasını duyurmama yardım eder misin?</string>
+    <string name="in_app_share_prompt_message">Beğendiysen, uygulamayı birine önermek bu küçük projenin büyümeye devam etmesine yardımcı olmanın harika bir yoludur. Desteğin için teşekkürler!</string>
+    <string name="in_app_share_prompt_positive">%1$s uygulamasını paylaş</string>
+    <string name="in_app_share_prompt_negative">Şimdi değil</string>
+
+    <!-- in-app update -->
+    <string name="in_app_update_required_title">Güncelleme gerekli</string>
+    <string name="in_app_update_required_message">Bu %1$s sürümü artık desteklenmiyor. Kullanmaya devam etmek için uygulamayı güncelle.</string>
+    <string name="in_app_update_required_action">Güncelle</string>
+    <string name="in_app_update_ready_title">Güncelleme hazır</string>
+    <string name="in_app_update_ready_message">%1$s uygulamasının yeni bir sürümü indirildi. Yüklemek için uygulamayı yeniden başlat.</string>
+    <string name="in_app_update_ready_restart">Yeniden başlat</string>
+    <string name="in_app_update_ready_later">Daha sonra</string>
+</resources>

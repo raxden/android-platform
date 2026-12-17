@@ -185,4 +185,36 @@ internal class InAppUpdateTrackerImplTest {
         verify { firebaseAnalytics.logEvent("in_app_update_store_opened", any()) }
         assertThat(params).isEmpty()
     }
+
+    @Test
+    fun `Given the required screen appeared When requiredShown Then logs required_shown with both version codes`() {
+        tracker.requiredShown(installedVersionCode = 99, minVersionCode = 100)
+
+        verify { firebaseAnalytics.logEvent("in_app_update_required_shown", any()) }
+        assertThat(params).containsExactly("installed_version_code", 99L, "min_version_code", 100L)
+    }
+
+    @Test
+    fun `Given Update was pressed on the required screen When requiredClicked Then logs required_clicked`() {
+        tracker.requiredClicked()
+
+        verify { firebaseAnalytics.logEvent("in_app_update_required_clicked", any()) }
+        assertThat(params).isEmpty()
+    }
+
+    @Test
+    fun `Given Restart was pressed on the downloaded dialog When restartClicked Then logs restart_clicked`() {
+        tracker.restartClicked()
+
+        verify { firebaseAnalytics.logEvent("in_app_update_restart_clicked", any()) }
+        assertThat(params).isEmpty()
+    }
+
+    @Test
+    fun `Given the downloaded dialog was closed When restartDismissed Then logs restart_dismissed`() {
+        tracker.restartDismissed()
+
+        verify { firebaseAnalytics.logEvent("in_app_update_restart_dismissed", any()) }
+        assertThat(params).isEmpty()
+    }
 }

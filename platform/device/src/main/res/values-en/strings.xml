@@ -5,4 +5,13 @@
     <string name="in_app_share_prompt_message">If you like it, recommending it to someone is a great way to help this little project keep growing. Thank you for your support!</string>
     <string name="in_app_share_prompt_positive">Share %1$s</string>
     <string name="in_app_share_prompt_negative">Not now</string>
+
+    <!-- in-app update -->
+    <string name="in_app_update_required_title">Update required</string>
+    <string name="in_app_update_required_message">This version of %1$s is no longer supported. Update the app to keep using it.</string>
+    <string name="in_app_update_required_action">Update</string>
+    <string name="in_app_update_ready_title">Update ready</string>
+    <string name="in_app_update_ready_message">A new version of %1$s has been downloaded. Restart the app to install it.</string>
+    <string name="in_app_update_ready_restart">Restart</string>
+    <string name="in_app_update_ready_later">Later</string>
 </resources>

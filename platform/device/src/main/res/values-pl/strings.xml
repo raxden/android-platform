@@ -1,0 +1,17 @@
+<?xml version="1.0" encoding="utf-8"?>
+<resources>
+    <!-- in-app share prompt -->
+    <string name="in_app_share_prompt_title">Pomożesz mi polecić aplikację %1$s?</string>
+    <string name="in_app_share_prompt_message">Jeśli aplikacja ci się podoba, polecenie jej komuś to świetny sposób, by pomóc temu małemu projektowi dalej się rozwijać. Dziękuję za wsparcie!</string>
+    <string name="in_app_share_prompt_positive">Udostępnij %1$s</string>
+    <string name="in_app_share_prompt_negative">Nie teraz</string>
+
+    <!-- in-app update -->
+    <string name="in_app_update_required_title">Wymagana aktualizacja</string>
+    <string name="in_app_update_required_message">Ta wersja aplikacji %1$s nie jest już obsługiwana. Zaktualizuj aplikację, aby nadal z niej korzystać.</string>
+    <string name="in_app_update_required_action">Aktualizuj</string>
+    <string name="in_app_update_ready_title">Aktualizacja gotowa</string>
+    <string name="in_app_update_ready_message">Pobrano nową wersję aplikacji %1$s. Uruchom aplikację ponownie, aby ją zainstalować.</string>
+    <string name="in_app_update_ready_restart">Uruchom ponownie</string>
+    <string name="in_app_update_ready_later">Później</string>
+</resources>

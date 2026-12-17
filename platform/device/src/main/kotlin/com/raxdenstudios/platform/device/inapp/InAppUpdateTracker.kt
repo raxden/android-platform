@@ -5,8 +5,8 @@ import com.google.firebase.analytics.logEvent
 
 /**
  * Firebase Analytics reporting for [InAppUpdate], injected into [InAppUpdateImpl] (the debug
- * variant does not track). Every method logs one `in_app_update_*` event; parameters are
- * documented on each method.
+ * variant does not track), and for the update screens of `RequestAppUpdateUseCase` (tracked in every build). Every
+ * method logs one `in_app_update_*` event; parameters are documented on each method.
  */
 internal interface InAppUpdateTracker {
 
@@ -73,6 +73,24 @@ internal interface InAppUpdateTracker {
 
     /** Fires `in_app_update_store_opened` when [InAppUpdate.openStoreListing] opens the store listing. */
     fun storeOpened()
+
+    /**
+     * Fires `in_app_update_required_shown` when the required update screen appears. It does not fire again
+     * after a rotation. Params: `installed_version_code` and `min_version_code`, as numbers.
+     */
+    fun requiredShown(
+        installedVersionCode: Long,
+        minVersionCode: Long,
+    )
+
+    /** Fires `in_app_update_required_clicked` when "Update" is pressed on the required update screen. */
+    fun requiredClicked()
+
+    /** Fires `in_app_update_restart_clicked` when "Restart" is pressed on the downloaded update dialog. */
+    fun restartClicked()
+
+    /** Fires `in_app_update_restart_dismissed` when the downloaded update dialog is closed without restarting. */
+    fun restartDismissed()
 
     /**
      * Why a check or launch could not complete; fixed codes reported as the `reason` param of
@@ -153,6 +171,28 @@ internal class InAppUpdateTrackerImpl(
         firebaseAnalytics.logEvent(IN_APP_UPDATE_STORE_OPENED) {}
     }
 
+    override fun requiredShown(
+        installedVersionCode: Long,
+        minVersionCode: Long,
+    ) {
+        firebaseAnalytics.logEvent(IN_APP_UPDATE_REQUIRED_SHOWN) {
+            param("installed_version_code", installedVersionCode)
+            param("min_version_code", minVersionCode)
+        }
+    }
+
+    override fun requiredClicked() {
+        firebaseAnalytics.logEvent(IN_APP_UPDATE_REQUIRED_CLICKED) {}
+    }
+
+    override fun restartClicked() {
+        firebaseAnalytics.logEvent(IN_APP_UPDATE_RESTART_CLICKED) {}
+    }
+
+    override fun restartDismissed() {
+        firebaseAnalytics.logEvent(IN_APP_UPDATE_RESTART_DISMISSED) {}
+    }
+
     private fun InAppUpdateLaunchResult.toTrackingName(): String = when (this) {
         InAppUpdateLaunchResult.Started -> "started"
         InAppUpdateLaunchResult.NotAvailable -> "not_available"
@@ -171,5 +211,9 @@ internal class InAppUpdateTrackerImpl(
         const val IN_APP_UPDATE_DOWNLOADED = "in_app_update_downloaded"
         const val IN_APP_UPDATE_COMPLETED = "in_app_update_completed"
         const val IN_APP_UPDATE_STORE_OPENED = "in_app_update_store_opened"
+        const val IN_APP_UPDATE_REQUIRED_SHOWN = "in_app_update_required_shown"
+        const val IN_APP_UPDATE_REQUIRED_CLICKED = "in_app_update_required_clicked"
+        const val IN_APP_UPDATE_RESTART_CLICKED = "in_app_update_restart_clicked"
+        const val IN_APP_UPDATE_RESTART_DISMISSED = "in_app_update_restart_dismissed"
     }
 }

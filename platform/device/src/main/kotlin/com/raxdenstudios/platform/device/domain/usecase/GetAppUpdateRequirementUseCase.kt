@@ -15,6 +15,8 @@ import com.raxdenstudios.platform.device.domain.model.AppUpdateRequirement
  * Reads the installed version and the policy on every call; a required update wins over an optional one, and a
  * threshold of 0 is ignored. Fails only when the installed `versionCode` or the policy cannot be read.
  *
+ * It only reads: [RequestAppUpdateUseCase] also runs the update and shows its screens.
+ *
  * ## Setup
  *
  * Publish two integer keys in Firebase Remote Config. Both are `versionCode` values, compared directly with the
