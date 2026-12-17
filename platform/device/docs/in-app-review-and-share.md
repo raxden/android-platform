@@ -20,6 +20,7 @@ override fun onActivityCreated(activity: Activity, savedInstanceState: Bundle?) 
 
 The activity is held weakly. You do not need to detach.
 Both work only while the activity is in the foreground (RESUMED). An activity that is alive but in the background counts as none, and the call returns a `Failure`.
+Check that case with `failure.isNoResumedActivity()`. Do not compare the failure type or its message.
 
 ## InAppReview
 
@@ -67,6 +68,23 @@ safeLaunch {
 
 The question sheet uses the `ThemeProvider` from Koin, so it follows the app colors and dark mode.
 Its texts are the strings `in_app_share_prompt_*`. An app can override them.
+
+### Analytics events
+
+`InAppShare` logs these Firebase Analytics events:
+
+| Event | Params | When |
+|---|---|---|
+| `in_app_share_prompt_shown` | none | The question sheet of `launch` is shown. |
+| `in_app_share_prompt_accepted` | none | The user accepts the question sheet. |
+| `in_app_share_prompt_declined` | none | The user rejects or closes the question sheet. |
+| `in_app_share_target_chosen` | `package_name` (only when the system reports it) | The user picks an app in the share sheet. |
+| `in_app_share_dismissed` | none | The user closes the share sheet without picking an app. |
+| `in_app_share_failed` | `reason`: `no_activity`, `already_in_progress` or `error` | The sheet could not be shown. |
+
+`launch` does not log `in_app_share_failed` with `no_activity`. This automatic prompt often runs while the app is in the background, and the caller tries again later.
+So it is not a real failure. [platform-engagement](../../engagement/README.md) logs `engagement_share_deferred` for it instead.
+`share` is started by the user, so it still logs `no_activity`.
 
 ## See also
 

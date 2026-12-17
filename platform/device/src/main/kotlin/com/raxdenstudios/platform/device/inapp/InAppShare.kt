@@ -87,6 +87,11 @@ interface InAppShare : DefaultLifecycleObserver {
      * modal without opening the share sheet. [Answer.Failure] means the modal or the sheet could
      * not be shown (no resumed activity, a share already in progress or the system rejected the
      * intent). An activity alive but stopped in the background counts as no resumed activity.
+     *
+     * The no-resumed-activity failure is recognised with [isNoResumedActivity] and, unlike the
+     * other failures, is not reported as `in_app_share_failed`: this automatic prompt is often
+     * requested while the app is in the background, and the caller is expected to retry it (and
+     * report the deferral itself if it wants to).
      */
     suspend fun launch(
         content: InAppShareContent,
@@ -98,7 +103,8 @@ interface InAppShare : DefaultLifecycleObserver {
      *
      * [Answer.Failure] means the sheet could not be shown (no resumed activity, a share already
      * in progress or the system rejected the intent). An activity alive but stopped in the
-     * background counts as no resumed activity.
+     * background counts as no resumed activity; it is recognised with [isNoResumedActivity].
+     * Every failure, including that one, is reported as `in_app_share_failed`.
      */
     suspend fun share(
         content: InAppShareContent,
@@ -173,8 +179,12 @@ internal class InAppShareImpl(
         val activity = activityHolder.resumedActivity()
         val currentLauncher = launcher
         when {
-            activity == null || currentLauncher == null -> noActivityFailure()
+            // Not tracked: launch() is the automatic prompt, usually requested with the app in the
+            // background, and its caller retries later. share() is user-initiated and does track it.
+            activity == null || currentLauncher == null -> Answer.Failure(noResumedActivityFailure)
+
             pending != null -> alreadyInProgressFailure()
+
             else -> launchWithPrompt(activity, currentLauncher, content)
         }
     }
@@ -224,7 +234,7 @@ internal class InAppShareImpl(
 
     private fun noActivityFailure(): Answer<InAppShareResult, Failure> {
         tracker.failed(InAppShareTracker.Reason.NO_ACTIVITY)
-        return Answer.Failure(Failure.ResourceNotFound(NO_RESUMED_ACTIVITY))
+        return Answer.Failure(noResumedActivityFailure)
     }
 
     private fun alreadyInProgressFailure(): Answer<InAppShareResult, Failure> {
