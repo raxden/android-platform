@@ -69,4 +69,26 @@ internal class PermissionRepositoryImplTest {
 
         assertThat(result).isEqualTo(Answer.Success(PermissionResult.Rationale(Permission.Camera)))
     }
+
+    @Test
+    fun `requestPermissionAfterRationale returns Granted`() = runTest {
+        every {
+            permissionsManager.requestPermissionAfterRationale(any(), *anyVararg())
+        } answers { firstArg<PermissionsManager.Callbacks>().onGranted(Permission.Camera) }
+
+        val result = repository.requestPermissionAfterRationale(Permission.Camera)
+
+        assertThat(result).isEqualTo(Answer.Success(PermissionResult.Granted(Permission.Camera)))
+    }
+
+    @Test
+    fun `requestPermissionAfterRationale returns Denied`() = runTest {
+        every {
+            permissionsManager.requestPermissionAfterRationale(any(), *anyVararg())
+        } answers { firstArg<PermissionsManager.Callbacks>().onDenied(Permission.Camera) }
+
+        val result = repository.requestPermissionAfterRationale(Permission.Camera)
+
+        assertThat(result).isEqualTo(Answer.Success(PermissionResult.Denied(Permission.Camera)))
+    }
 }

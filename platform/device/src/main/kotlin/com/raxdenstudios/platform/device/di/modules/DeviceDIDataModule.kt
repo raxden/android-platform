@@ -51,6 +51,8 @@ import com.raxdenstudios.platform.device.domain.usecase.HasPermissionUseCase
 import com.raxdenstudios.platform.device.domain.usecase.HasPermissionUseCaseImpl
 import com.raxdenstudios.platform.device.domain.usecase.RequestPermissionUseCase
 import com.raxdenstudios.platform.device.domain.usecase.RequestPermissionUseCaseImpl
+import com.raxdenstudios.platform.device.domain.usecase.RequestPermissionWithRationaleUseCase
+import com.raxdenstudios.platform.device.domain.usecase.RequestPermissionWithRationaleUseCaseImpl
 import com.raxdenstudios.platform.device.domain.usecase.SaveFCMTokenUseCase
 import com.raxdenstudios.platform.device.domain.usecase.SaveFCMTokenUseCaseImpl
 import com.raxdenstudios.platform.device.domain.usecase.SendNotificationUseCase
@@ -76,6 +78,11 @@ import com.raxdenstudios.platform.device.inapp.InAppUpdateImpl
 import com.raxdenstudios.platform.device.inapp.InAppUpdateTracker
 import com.raxdenstudios.platform.device.inapp.InAppUpdateTrackerImpl
 import com.raxdenstudios.platform.device.inapp.ReleaseInAppReview
+import com.raxdenstudios.platform.device.permission.ActivityTrackingPermissionsManager
+import com.raxdenstudios.platform.device.permission.AttachedActivities
+import com.raxdenstudios.platform.device.permission.PermissionRationalePrompt
+import com.raxdenstudios.platform.device.permission.PermissionRationalePromptImpl
+import com.raxdenstudios.platform.device.permission.PermissionRequestQueue
 import com.raxdenstudios.platform.device.service.FCMMessagingTracker
 import com.raxdenstudios.platform.device.service.FCMMessagingTrackerImpl
 import com.raxdenstudios.platform.device.service.mapper.FCMNotificationMapper
@@ -142,7 +149,17 @@ class DeviceDIDataModule : DIModule {
             }
         }
 
-        single { PermissionsManagerImpl(androidContext()) } bind PermissionsManager::class
+        singleOf(::AttachedActivities)
+        singleOf(::PermissionRequestQueue)
+        single<PermissionsManager> {
+            ActivityTrackingPermissionsManager(PermissionsManagerImpl(androidContext()), attachedActivities = get())
+        }
+        factory<PermissionRationalePrompt> {
+            PermissionRationalePromptImpl(
+                attachedActivities = get(),
+                themeProvider = getOrNull() ?: DefaultThemeProvider(),
+            )
+        }
         factoryOf(::LocationMapperImpl) bind LocationMapper::class
         single<LocationDataSource> { LocationDataSourceImpl(androidContext(), get(), get()) }
 
@@ -168,6 +185,13 @@ class DeviceDIDataModule : DIModule {
         factoryOf(::GetLastLocationUseCaseImpl) bind GetLastLocationUseCase::class
         factoryOf(::HasPermissionUseCaseImpl) bind HasPermissionUseCase::class
         factoryOf(::RequestPermissionUseCaseImpl) bind RequestPermissionUseCase::class
+        factory<RequestPermissionWithRationaleUseCase> {
+            RequestPermissionWithRationaleUseCaseImpl(
+                permissionRepository = get(),
+                rationalePrompt = get(),
+                requestQueue = get(),
+            )
+        }
     }
 
     // BuildConfig.DEBUG is baked into the library AAR; FLAG_DEBUGGABLE reflects the app's build type at runtime.

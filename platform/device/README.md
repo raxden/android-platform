@@ -12,6 +12,7 @@ Back to the [root README](../../README.md).
 | Activity initializers | `PermissionsInitializer`, `EngagementPromptsInitializer`, `EngagementPromptsActivityFilter` | [Activity initializers](docs/activity-initializers.md) |
 | In-app update | `InAppUpdate`, `GetAppUpdateRequirementUseCase` | [In-app update](docs/in-app-update.md) |
 | In-app review and share | `InAppReview`, `InAppShare` | [In-app review and share](docs/in-app-review-and-share.md) |
+| Permissions | `RequestPermissionWithRationaleUseCase`, `RequestPermissionUseCase`, `HasPermissionUseCase` | [Permissions](docs/permissions.md) |
 | FCM and notifications | `FCMMessagingService`, FCM use cases, `SendNotificationUseCase` | [FCM and notifications](docs/fcm-and-notifications.md) |
 
 ## Set up
@@ -37,7 +38,7 @@ Do not bind these again in the app.
 |---|---|
 | Firebase | `FirebaseAnalytics` (singleton). |
 | In-app | `InAppUpdate`, `InAppShare`, `InAppReview` (singletons), `InAppUpdateTracker`, `InAppShareTracker`, `InAppReviewTracker`. |
-| Permissions | `PermissionsManager` (singleton), `PermissionRepository`, `HasPermissionUseCase`, `RequestPermissionUseCase`. |
+| Permissions | `PermissionsManager` (singleton), `PermissionRepository`, `HasPermissionUseCase`, `RequestPermissionUseCase`, `RequestPermissionWithRationaleUseCase`. |
 | Location | `LocationRepository`, `GetLastLocationUseCase`. |
 | App | `GetAppVersionUseCase`, `GetLastAccessUseCase`, `UpdateLastAccessUseCase`, `GetAppUpdateRequirementUseCase`. |
 | FCM and notifications | `GetFCMTokenUseCase`, `SaveFCMTokenUseCase`, `SubscribeFCMTopicUseCase`, `SendNotificationUseCase` and their repositories. |
@@ -48,6 +49,7 @@ All use cases implement `SuspendUseCase` from [platform-core](../core/README.md)
 |---|---|---|
 | `HasPermissionUseCase` | `Params(permission)` | `Boolean` |
 | `RequestPermissionUseCase` | `Params(permission)` | `PermissionResult` |
+| `RequestPermissionWithRationaleUseCase` | `Params(permission, rationale)` | `Result`: `Granted` or `Denied` |
 | `GetLastLocationUseCase` | `Params` | `Location(latitude, longitude)` |
 | `GetAppVersionUseCase` | `Params` | `String` (version name) |
 | `GetLastAccessUseCase` | `Params` | `Long` (epoch millis) |
@@ -69,6 +71,8 @@ In a debuggable app:
 
 The module has strings for the in-app share prompt (`in_app_share_prompt_title`, `_message`, `_positive`, `_negative`).
 They are translated to `ca-rES`, `de`, `en`, `es`, `fr`, `it`, `pt` and `ru`. An app can override them in its own `strings.xml`.
+
+The permission rationale modal has no strings here. The app gives them. See [Permissions](docs/permissions.md).
 
 ## See also
 
