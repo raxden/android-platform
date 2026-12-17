@@ -3,12 +3,10 @@
 This module asks users if the app may collect usage statistics (Firebase Analytics) and crash reports (Firebase Crashlytics), where the law needs a yes first.
 It saves the answer, turns both services on or off, and gives the switches for Settings. Back to the [root README](../../README.md).
 
-Nothing is collected before the user says yes in the region of the law, whatever Remote Config says.
+By default nothing is collected before the user says yes in the region of the law, whatever Remote Config says. An app can change it with [`collectsWhenNotAsked`](#collect-without-asking).
 
 ```kotlin
-ConsentGate(screenState = screenState) {
-    NavHost(...)
-}
+requestConsentUseCase(RequestConsentUseCase.Params)
 ```
 
 ## What the user decides
@@ -68,8 +66,26 @@ The library manifest sets `firebase_analytics_collection_enabled` and `firebase_
 Remove both lines from the app manifest. A different value there breaks the manifest merge.
 An initializer of the app that sends events must list `ConsentInitializer` in its `dependencies()`.
 
-**4. Wrap the content of the first activity** with `ConsentGate`, inside the theme of the app. The question takes its colours from `MaterialTheme`.
-Use the optional `illustration` parameter to change the picture.
+**4. Ask from the ViewModel of the first screen** with `RequestConsentUseCase`, and open the app when it returns:
+
+```kotlin
+init {
+    openApp()
+}
+
+private fun openApp() = safeLaunch {
+    requestConsentUseCase(RequestConsentUseCase.Params)
+    updateReady(true) // the screen draws its NavHost only now
+}
+```
+
+- If nobody has to be asked, it returns at once and shows nothing. If not, it covers the activity with the question and returns when the answer is saved.
+- **Wait for it before you open the app.** The question is drawn over the activity, so without the wait the first screens start behind it and their events are lost. Dialogs of the app would also appear above the question.
+- **Do not keep the splash on screen while you wait.** With `setKeepOnScreenCondition` the activity draws nothing, not even the question, so the app would stay on the splash for ever.
+- The question stays in the activity where it appears. After a rotation it is shown again. Going back sends the app to the background without an answer.
+- On `Answer.Failure` the question could not be shown. Open the app all the same: collection stays as it was.
+- The question uses the `ThemeProvider` from Koin, so it follows the colours and the dark mode of the app.
+- The `illustration` parameter of `ConsentDILibrary` changes the picture.
 
 **5. Show the switches in Settings.** The question says that the user can change their mind there, so this step is needed:
 
@@ -84,9 +100,9 @@ To draw its own rows, an app uses `ObserveConsentStateUseCase` and `SaveConsentU
 | Missing step | Effect |
 |---|---|
 | Params in `FeatureFlagDILibrary` | The library still works. Values set in the console are read, and the others use the default. |
-| `ConsentInitializer` | Nothing is applied at start, and the Remote Config values are never used, so nobody is asked. On a new installation nothing is collected. Where the app already collected, the services go on as they were. |
+| `ConsentInitializer` | Nothing is applied at start, and the Remote Config values are never used. `RequestConsentUseCase` shows nothing and returns a failure if it had to ask. On a new installation nothing is collected. Where the app already collected, the services go on as they were. |
 | `FeatureFlagInitializer` | No new Remote Config value arrives, so nobody is asked on a new installation. |
-| `ConsentGate` | Nobody is asked. In the region, collection stays off. |
+| `RequestConsentUseCase` | Nobody is asked. In the region, collection stays off. |
 | `ConsentSettingsSection` | The user cannot change the answer. Do not publish the app like this. |
 
 ## Remote Config
@@ -110,10 +126,10 @@ What happens with a user who has not answered:
 |---|---|---|
 | `region` | Asked. Collection off until the answer. | Not asked. Collection on. |
 | `everyone` | Asked. Collection off until the answer. | Asked. Collection off until the answer. |
-| `off` | Not asked. **Collection stays off.** | Not asked. Collection on. |
+| `off` | Not asked. **Collection stays off**, unless the app sets `collectsWhenNotAsked`. | Not asked. Collection on. |
 
 - A saved answer always wins over the mode.
-- After `consent_version` goes up, an older answer does not count. Collection is off until the new answer, also outside the region. With `off` nobody is asked: outside the region the library keeps the old answer, and in the region collection is off.
+- After `consent_version` goes up, an older answer does not count. Collection is off until the new answer, also outside the region. With `off` nobody is asked: outside the region the library keeps the old answer, and in the region collection is off (with `collectsWhenNotAsked` it keeps the old answer there too).
 - A Boolean parameter only understands `true` and `false`. Any other value, such as `0` or `no`, counts as its default.
 - An unknown mode counts as `region`. Unknown countries are ignored. A version or a launch below 1 counts as 1.
 - **Values are used from the next start.** The library saves the values it receives and the start reads only the saved ones, so it never waits for the network. The very first start has no saved value and asks nobody. If the fetch takes more than two seconds, the values can need one more start.
@@ -122,8 +138,18 @@ What happens with a user who has not answered:
 
 The question appears only with `consent_screen_enabled = true`. With `false` nobody is asked, whatever `consent_mode`, `consent_version` and `consent_show_on_launch` say.
 
-- In the region collection stays off for whoever has not said yes, and outside it is on. The switches of Settings still work.
+- In the region collection stays off for whoever has not said yes, unless the app sets [`collectsWhenNotAsked`](#collect-without-asking), and outside it is on. The switches of Settings still work.
 - **The first launch of a fresh installation never asks.** No Remote Config value is saved yet, so it uses `false`. With `true` in the console, the question appears from the second launch. Until then nothing is collected in the region.
+
+### Collect without asking
+
+`ConsentDILibrary(collectsWhenNotAsked = true)` turns both services on, also in the region, for a user without an answer while the question is off. It is `false` by default, and it is in the code, not in Remote Config.
+
+- It applies with `consent_screen_enabled = false`, with `consent_mode = off`, and while no Remote Config value is saved. So the first launch of a fresh installation is also measured, even if the console says `true`.
+- A saved "no" is always respected, and the switches of Settings work. They start on for these users.
+- When the question is turned on, collection goes off in the region from the next start until the user answers.
+
+**In the European Union and the United Kingdom, usage statistics need a yes first.** With this parameter the app collects there without it. Check it with a lawyer, and say it in the privacy policy of the app.
 
 ### Ask on a later launch
 
@@ -178,7 +204,7 @@ These are legal texts. Review them when the app starts to collect other data.
 
 1. Both services are off in the library manifest.
 2. On every process start, `ConsentInitializer` turns each service on or off with the saved answer, or with the mode and the country when there is none. It blocks for a moment, so the first events of the process are not lost. Then it saves the Remote Config values in the background. The first activity of the process counts as a launch.
-3. `ConsentGate` draws nothing until the state is known, then the question or the content. While the question is on screen the content is not composed. Closing the app without an answer saves nothing.
+3. `RequestConsentUseCase` returns at once when nobody has to be asked. If not, it puts the question over the activity on screen and waits for the answer. It returns a failure when `ConsentInitializer` is not declared. Closing the app without an answer saves nothing.
 4. An answer changes the services first and is saved after. If a service fails, the answer is saved anyway and applied at the next start.
 
 If the state cannot be read, collection stays off and the app opens.
@@ -203,12 +229,11 @@ The Settings switches send no event.
 
 | Type | What it does |
 |---|---|
-| `ConsentDILibrary(privacyPolicyUrl, isCrashReportingAvailable)` | Koin library. |
+| `ConsentDILibrary(privacyPolicyUrl, isCrashReportingAvailable, collectsWhenNotAsked = false, illustration)` | Koin library. |
 | `ConsentInitializer` | androidx.startup initializer. |
 | `ConsentRemoteParams` | `all`: the parameters for `FeatureFlagDILibrary`. |
-| `ConsentGate` | Draws the question or the content of the app. |
+| `RequestConsentUseCase` | Shows the question when the user has to be asked, and waits for the answer. |
 | `ConsentSettingsSection` | Header and two switches for Settings. |
-| `ConsentComponent`, `ConsentViewModel` | The question alone, for an app that decides by itself when to show it. |
 | `ObserveConsentStateUseCase` | Emits `ConsentState` now and on every change. |
 | `SaveConsentUseCase` | Applies and saves a `Consent`. |
 | `Consent`, `ConsentState` | What may be collected, and whether the user has to be asked now. |

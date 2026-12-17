@@ -1,13 +1,17 @@
 package com.raxdenstudios.platform.consent.integration
 
 import android.content.SharedPreferences
+import com.google.firebase.analytics.FirebaseAnalytics
+import com.google.firebase.crashlytics.FirebaseCrashlytics
 import com.raxdenstudios.commons.core.Answer
 import com.raxdenstudios.platform.consent.data.datasource.local.ConsentLaunchLocalDataSourceImpl
+import com.raxdenstudios.platform.consent.data.datasource.local.ConsentLocalDataSource
 import com.raxdenstudios.platform.consent.data.datasource.local.ConsentLocalDataSourceImpl
 import com.raxdenstudios.platform.consent.data.datasource.local.ConsentPolicyLocalDataSourceImpl
 import com.raxdenstudios.platform.consent.data.datasource.local.DeviceCountryLocalDataSource
 import com.raxdenstudios.platform.consent.data.datasource.local.TimeZoneCountryLocalDataSourceImpl
 import com.raxdenstudios.platform.consent.data.datasource.remote.ConsentServicesDataSource
+import com.raxdenstudios.platform.consent.data.datasource.remote.ConsentServicesDataSourceImpl
 import com.raxdenstudios.platform.consent.data.repository.ConsentRepositoryImpl
 import com.raxdenstudios.platform.consent.domain.ApplyConsentUseCase
 import com.raxdenstudios.platform.consent.domain.ApplyConsentUseCaseImpl
@@ -27,10 +31,15 @@ import com.raxdenstudios.platform.consent.domain.model.ConsentOptions
 import com.raxdenstudios.platform.consent.domain.model.ConsentRemoteParams
 import com.raxdenstudios.platform.consent.domain.model.ConsentState
 import com.raxdenstudios.platform.consent.domain.model.DeviceCountry
+import com.raxdenstudios.platform.consent.domain.model.SavedConsent
 import com.raxdenstudios.platform.consent.test.newSharedPreferences
 import com.raxdenstudios.platform.core.domain.model.Failure
 import com.raxdenstudios.platform.featureflag.domain.GetRemoteParamUseCase
+import io.mockk.mockk
+import io.mockk.verify
+import kotlinx.coroutines.flow.Flow
 import kotlinx.coroutines.flow.first
+import kotlinx.coroutines.flow.flowOf
 import kotlinx.coroutines.test.runTest
 import org.junit.Assert.assertEquals
 import org.junit.Before
@@ -50,6 +59,7 @@ internal class ConsentFlowIntegrationTest {
     private lateinit var sharedPreferences: SharedPreferences
 
     private val remote = FakeRemoteConfig()
+    private var collectsWhenNotAsked = false
 
     @Before
     fun setUp() {
@@ -67,10 +77,15 @@ internal class ConsentFlowIntegrationTest {
 
     private fun startProcess(
         country: DeviceCountry = DeviceCountry("ES", DeviceCountry.Source.SIM),
+        servicesDataSource: ConsentServicesDataSource? = null,
+        consentLocalDataSource: ConsentLocalDataSource? = null,
     ) = Process(
         sharedPreferences = sharedPreferences,
         country = country,
         remote = remote,
+        collectsWhenNotAsked = collectsWhenNotAsked,
+        servicesDataSource = servicesDataSource,
+        consentLocalDataSource = consentLocalDataSource,
     )
 
     @Test
@@ -508,25 +523,113 @@ internal class ConsentFlowIntegrationTest {
             assertEquals(asked, startProcess().state())
         }
 
+    // The app collects when nobody is asked (collectsWhenNotAsked = true).
+
+    @Test
+    fun `Given collectsWhenNotAsked and a fresh install in the region Then process 1 is granted and not asked`() =
+        runTest {
+            collectsWhenNotAsked = true
+            val process = startProcess()
+
+            assertEquals(granted, process.state())
+            process.apply(ApplyConsentUseCase.Params)
+            assertEquals(listOf(Consent.granted), process.services.applied)
+        }
+
+    @Test
+    fun `Given collectsWhenNotAsked and the screen false Then it stays granted in the later processes`() = runTest {
+        collectsWhenNotAsked = true
+        remote.screenEnabled = "false"
+        receiveInProcess1()
+
+        repeat(3) {
+            val process = startProcess()
+            assertEquals(granted, process.state())
+            process.registerLaunch(RegisterConsentLaunchUseCase.Params)
+        }
+    }
+
+    @Test
+    fun `Given collectsWhenNotAsked and the screen true Then process 2 is denied and asked`() = runTest {
+        collectsWhenNotAsked = true
+        val first = startProcess()
+        assertEquals(granted, first.state())
+        remote.screenEnabled = "true"
+        first.refresh(RefreshConsentPolicyUseCase.Params)
+
+        val second = startProcess()
+
+        assertEquals(asked, second.state())
+        second.apply(ApplyConsentUseCase.Params)
+        assertEquals(listOf(Consent.denied), second.services.applied)
+    }
+
+    @Test
+    fun `Given collectsWhenNotAsked and a no saved from Settings Then the next process is denied`() = runTest {
+        collectsWhenNotAsked = true
+        startProcess().save(SaveConsentUseCase.Params(Consent.denied))
+        remote.screenEnabled = "false"
+        receiveInProcess1()
+
+        val next = startProcess()
+
+        assertEquals(denied, next.state())
+        next.apply(ApplyConsentUseCase.Params)
+        assertEquals(listOf(Consent.denied), next.services.applied)
+    }
+
+    @Test
+    fun `Given collectsWhenNotAsked and crash reporting not available Then crash reports stay off`() = runTest {
+        collectsWhenNotAsked = true
+        val firebaseAnalytics: FirebaseAnalytics = mockk(relaxed = true)
+        val firebaseCrashlytics: FirebaseCrashlytics = mockk(relaxed = true)
+        val process = startProcess(
+            servicesDataSource = ConsentServicesDataSourceImpl(
+                firebaseAnalytics = { firebaseAnalytics },
+                firebaseCrashlytics = { firebaseCrashlytics },
+                isCrashReportingAvailable = false,
+            ),
+        )
+
+        process.apply(ApplyConsentUseCase.Params)
+
+        verify(exactly = 1) { firebaseAnalytics.setAnalyticsCollectionEnabled(true) }
+        verify(exactly = 1) { firebaseCrashlytics.isCrashlyticsCollectionEnabled = false }
+        verify(exactly = 0) { firebaseCrashlytics.isCrashlyticsCollectionEnabled = true }
+    }
+
+    @Test
+    fun `Given collectsWhenNotAsked and a state that cannot be read Then the services are denied`() = runTest {
+        collectsWhenNotAsked = true
+        val process = startProcess(consentLocalDataSource = UnreadableConsent)
+
+        process.apply(ApplyConsentUseCase.Params)
+
+        assertEquals(listOf(Consent.denied), process.services.applied)
+    }
+
     private class Process(
         sharedPreferences: SharedPreferences,
         country: DeviceCountry,
         remote: GetRemoteParamUseCase,
+        collectsWhenNotAsked: Boolean,
+        servicesDataSource: ConsentServicesDataSource?,
+        consentLocalDataSource: ConsentLocalDataSource?,
     ) {
 
         val services = FakeServices()
 
         private val repository = ConsentRepositoryImpl(
-            consentLocalDataSource = ConsentLocalDataSourceImpl(sharedPreferences),
+            consentLocalDataSource = consentLocalDataSource ?: ConsentLocalDataSourceImpl(sharedPreferences),
             policyLocalDataSource = ConsentPolicyLocalDataSourceImpl(sharedPreferences),
             launchLocalDataSource = ConsentLaunchLocalDataSourceImpl(sharedPreferences),
             deviceCountryLocalDataSource = FakeDeviceCountry(country),
             timeZoneCountryLocalDataSource = TimeZoneCountryLocalDataSourceImpl(timeZoneId = { "America/New_York" }),
-            servicesDataSource = services,
+            servicesDataSource = servicesDataSource ?: services,
         )
         private val observe: ObserveConsentStateUseCase = ObserveConsentStateUseCaseImpl(
             repository = repository,
-            resolveConsentRequirementUseCase = ResolveConsentRequirementUseCaseImpl(repository),
+            resolveConsentRequirementUseCase = ResolveConsentRequirementUseCaseImpl(repository, collectsWhenNotAsked),
         )
 
         val apply: ApplyConsentUseCase = ApplyConsentUseCaseImpl(observe, repository)
@@ -536,6 +639,16 @@ internal class ConsentFlowIntegrationTest {
         val refresh: RefreshConsentPolicyUseCase = RefreshConsentPolicyUseCaseImpl(remote, repository)
 
         suspend fun state(): Answer<ConsentState, Failure> = observe(ObserveConsentStateUseCase.Params).first()
+    }
+
+    private object UnreadableConsent : ConsentLocalDataSource {
+
+        override fun observe(): Flow<Answer<SavedConsent?, Failure>> =
+            flowOf(Answer.Failure(Failure.Unknown("cannot read")))
+
+        override suspend fun save(
+            consent: SavedConsent,
+        ): Answer<Unit, Failure> = Answer.Failure(Failure.Unknown("cannot save"))
     }
 
     private class FakeDeviceCountry(

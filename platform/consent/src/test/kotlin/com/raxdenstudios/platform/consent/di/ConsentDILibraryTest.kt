@@ -2,6 +2,7 @@ package com.raxdenstudios.platform.consent.di
 
 import android.content.SharedPreferences
 import com.google.firebase.analytics.FirebaseAnalytics
+import com.raxdenstudios.commons.core.Answer
 import com.raxdenstudios.platform.consent.data.datasource.local.ConsentLaunchLocalDataSource
 import com.raxdenstudios.platform.consent.data.datasource.local.ConsentLocalDataSource
 import com.raxdenstudios.platform.consent.data.datasource.local.ConsentPolicyLocalDataSource
@@ -14,22 +15,31 @@ import com.raxdenstudios.platform.consent.domain.GetConsentOptionsUseCase
 import com.raxdenstudios.platform.consent.domain.ObserveConsentStateUseCase
 import com.raxdenstudios.platform.consent.domain.RefreshConsentPolicyUseCase
 import com.raxdenstudios.platform.consent.domain.RegisterConsentLaunchUseCase
+import com.raxdenstudios.platform.consent.domain.RequestConsentUseCase
 import com.raxdenstudios.platform.consent.domain.ResolveConsentRequirementUseCase
 import com.raxdenstudios.platform.consent.domain.SaveConsentUseCase
+import com.raxdenstudios.platform.consent.domain.model.Consent
+import com.raxdenstudios.platform.consent.domain.model.ConsentMode
+import com.raxdenstudios.platform.consent.domain.model.ConsentPolicy
+import com.raxdenstudios.platform.consent.domain.model.ConsentState
+import com.raxdenstudios.platform.consent.domain.model.DeviceCountry
 import com.raxdenstudios.platform.consent.test.newSharedPreferences
 import com.raxdenstudios.platform.consent.ui.consent.ConsentStateDelegate
 import com.raxdenstudios.platform.consent.ui.consent.ConsentTracker
 import com.raxdenstudios.platform.consent.ui.consent.ConsentViewModel
-import com.raxdenstudios.platform.consent.ui.gate.ConsentGateViewModel
+import com.raxdenstudios.platform.consent.ui.prompt.ConsentActivities
+import com.raxdenstudios.platform.consent.ui.prompt.ConsentPrompt
 import com.raxdenstudios.platform.consent.ui.settings.ConsentSettingsStateDelegate
 import com.raxdenstudios.platform.consent.ui.settings.ConsentSettingsViewModel
 import com.raxdenstudios.platform.core.di.CoreDILibrary
 import com.raxdenstudios.platform.featureflag.domain.GetRemoteParamUseCase
 import com.raxdenstudios.platform.ui.di.UIDILibrary
+import io.mockk.coEvery
 import io.mockk.every
 import io.mockk.mockk
 import io.mockk.mockkStatic
 import io.mockk.unmockkStatic
+import kotlinx.coroutines.test.runTest
 import org.junit.After
 import org.junit.Assert.assertEquals
 import org.junit.Assert.assertNotNull
@@ -95,6 +105,49 @@ internal class ConsentDILibraryTest {
 
         assertNotNull(koin.get<ObserveConsentStateUseCase>())
         assertNotNull(koin.get<SaveConsentUseCase>())
+        assertNotNull(koin.get<RequestConsentUseCase>())
+    }
+
+    @Test
+    fun `Given the default library When resolving the requirement Then it does not collect when nobody is asked`() =
+        runTest {
+            val koin = startKoin(repository = repositoryOffInRegion())
+
+            assertEquals(
+                Answer.Success(ConsentState(Consent.denied, isPending = false)),
+                koin.get<ResolveConsentRequirementUseCase>()(ResolveConsentRequirementUseCase.Params),
+            )
+        }
+
+    @Test
+    fun `Given collectsWhenNotAsked When resolving the requirement Then it collects when nobody is asked`() = runTest {
+        val koin = startKoin(collectsWhenNotAsked = true, repository = repositoryOffInRegion())
+
+        assertEquals(
+            Answer.Success(ConsentState(Consent.granted, isPending = false)),
+            koin.get<ResolveConsentRequirementUseCase>()(ResolveConsentRequirementUseCase.Params),
+        )
+    }
+
+    @Test
+    fun `Given the libraries When resolving the request use case Then it is a single`() {
+        val koin = startKoin()
+
+        assertSame(koin.get<RequestConsentUseCase>(), koin.get<RequestConsentUseCase>())
+    }
+
+    @Test
+    fun `Given the libraries When resolving the activities Then they are a single`() {
+        val koin = startKoin()
+
+        assertSame(koin.get<ConsentActivities>(), koin.get<ConsentActivities>())
+    }
+
+    @Test
+    fun `Given the libraries When resolving the prompt Then it is provided`() {
+        val koin = startKoin()
+
+        assertNotNull(koin.get<ConsentPrompt>())
     }
 
     @Test
@@ -155,7 +208,6 @@ internal class ConsentDILibraryTest {
         val koin = startKoin()
 
         assertNotNull(koin.get<ConsentViewModel>())
-        assertNotNull(koin.get<ConsentGateViewModel>())
         assertNotNull(koin.get<ConsentSettingsViewModel>())
     }
 
@@ -166,8 +218,20 @@ internal class ConsentDILibraryTest {
         assertEquals(null, koin.getOrNull<FirebaseAnalytics>())
     }
 
-    private fun startKoin(): Koin {
-        val consent = ConsentDILibrary(privacyPolicyUrl = URL, isCrashReportingAvailable = true)
+    private fun repositoryOffInRegion(): ConsentRepository = mockk {
+        coEvery { getPolicy() } returns Answer.Success(ConsentPolicy(mode = ConsentMode.OFF))
+        coEvery { getDeviceCountry() } returns Answer.Success(DeviceCountry("ES", DeviceCountry.Source.SIM))
+    }
+
+    private fun startKoin(
+        collectsWhenNotAsked: Boolean = false,
+        repository: ConsentRepository? = null,
+    ): Koin {
+        val consent = ConsentDILibrary(
+            privacyPolicyUrl = URL,
+            isCrashReportingAvailable = true,
+            collectsWhenNotAsked = collectsWhenNotAsked,
+        )
         val modules = CoreDILibrary().getModules() + UIDILibrary().getModules() + consent.getModules()
         val sharedPreferences: SharedPreferences = newSharedPreferences()
         val getRemoteParamUseCase: GetRemoteParamUseCase = mockk(relaxed = true)
@@ -177,6 +241,7 @@ internal class ConsentDILibraryTest {
                 modules.map { module -> module.get() } + module {
                     single { sharedPreferences }
                     single { getRemoteParamUseCase }
+                    repository?.let { single { it } }
                 },
             )
         }.koin.also { koin = it }

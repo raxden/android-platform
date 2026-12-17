@@ -17,16 +17,16 @@ import kotlinx.coroutines.sync.Mutex
 import timber.log.Timber
 
 /** Event channel of [ConsentViewModel]. */
-typealias ConsentEventDelegate = EventDelegate<ConsentUIEvent>
+internal typealias ConsentEventDelegate = EventDelegate<ConsentUIEvent>
 
 /** Action channel of [ConsentViewModel]. */
-typealias ConsentActionDelegate = ActionDelegate<ConsentAction>
+internal typealias ConsentActionDelegate = ActionDelegate<ConsentAction>
 
 /**
  * Asks whether the app may collect usage statistics and crash reports. It only saves the answer:
- * `ConsentGate` watches it and goes on to the app by itself.
+ * `RequestConsentUseCase` watches it and takes the question away.
  */
-class ConsentViewModel internal constructor(
+internal class ConsentViewModel(
     private val privacyPolicyUrl: String,
     private val getConsentOptionsUseCase: GetConsentOptionsUseCase,
     private val saveConsentUseCase: SaveConsentUseCase,

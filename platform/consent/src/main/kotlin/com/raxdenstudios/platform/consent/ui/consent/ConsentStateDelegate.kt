@@ -4,7 +4,7 @@ import com.raxdenstudios.platform.ui.StateDelegate
 import com.raxdenstudios.platform.ui.StateDelegateImpl
 
 /** State transitions of the data consent screen. */
-interface ConsentStateDelegate : StateDelegate<ConsentUIState> {
+internal interface ConsentStateDelegate : StateDelegate<ConsentUIState> {
 
     /** Sets whether the switches are offered, and how they start. */
     fun updateOptions(

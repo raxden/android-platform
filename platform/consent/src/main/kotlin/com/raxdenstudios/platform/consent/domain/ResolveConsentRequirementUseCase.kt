@@ -20,7 +20,9 @@ import java.util.Locale
  * | :-- | :-- | :-- |
  * | [ConsentMode.REGION] | Asked, collection off | Not asked, collection on |
  * | [ConsentMode.EVERYONE] | Asked, collection off | Asked, collection off |
- * | [ConsentMode.OFF] | Not asked, collection off | Not asked, collection on |
+ * | [ConsentMode.OFF] | Not asked, collection off (*) | Not asked, collection on |
+ *
+ * (*) On when the app sets `collectsWhenNotAsked` in [com.raxdenstudios.platform.consent.di.ConsentDILibrary].
  *
  * The mobile network and the SIM decide the country alone. Without them the language is a weak hint (a phone in
  * Spain set to English of the United States), so a time zone of the region, or one without a country such as UTC, is
@@ -34,26 +36,37 @@ internal interface ResolveConsentRequirementUseCase :
 
 internal class ResolveConsentRequirementUseCaseImpl(
     private val repository: ConsentRepository,
+    private val collectsWhenNotAsked: Boolean,
 ) : ResolveConsentRequirementUseCase {
 
     override suspend fun invoke(
         params: ResolveConsentRequirementUseCase.Params,
     ): Answer<ConsentState, Failure> {
-        val policy = repository.getPolicy().getValueOrDefault(ConsentPolicy())
-        return Answer.Success(toState(policy.mode, isInRegion(policy)))
+        val savedPolicy = repository.getPolicy()
+        val policy = savedPolicy.getValueOrDefault(ConsentPolicy())
+        return Answer.Success(
+            toState(
+                mode = policy.mode,
+                isInRegion = isInRegion(policy),
+                // A policy that cannot be read is an error, not a question that was turned off.
+                collectsInRegion = collectsWhenNotAsked && savedPolicy is Answer.Success,
+            ),
+        )
     }
 
     private fun toState(
         mode: ConsentMode,
         isInRegion: Boolean,
+        collectsInRegion: Boolean,
     ): ConsentState {
         val isPending = when (mode) {
             ConsentMode.REGION -> isInRegion
             ConsentMode.EVERYONE -> true
             ConsentMode.OFF -> false
         }
+        val isAllowed = !isPending && (!isInRegion || collectsInRegion)
         return ConsentState(
-            consent = if (isPending || isInRegion) Consent.denied else Consent.granted,
+            consent = if (isAllowed) Consent.granted else Consent.denied,
             isPending = isPending,
         )
     }

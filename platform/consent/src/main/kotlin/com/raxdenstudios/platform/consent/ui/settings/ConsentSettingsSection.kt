@@ -22,7 +22,7 @@ import org.koin.compose.viewmodel.koinViewModel
  * change is applied and saved at once. Nothing is drawn while the consent is not known.
  *
  * The question tells the user that they can change their mind in Settings, so every app that uses
- * [com.raxdenstudios.platform.consent.ui.gate.ConsentGate] must show this section, or its own rows made with
+ * [com.raxdenstudios.platform.consent.domain.RequestConsentUseCase] must show this section, or its own rows made with
  * [com.raxdenstudios.platform.consent.domain.ObserveConsentStateUseCase] and
  * [com.raxdenstudios.platform.consent.domain.SaveConsentUseCase].
  *

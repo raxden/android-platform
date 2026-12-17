@@ -6,7 +6,7 @@ import com.raxdenstudios.platform.ui.UIEvent
 import com.raxdenstudios.platform.ui.UIState
 
 /** One-off effects of the data consent screen. */
-sealed class ConsentUIEvent : UIEvent {
+internal sealed class ConsentUIEvent : UIEvent {
 
     /** Opens [url] in the browser, or shows [errorMessage] when no app can open it. */
     data class NavigateToUrl(
@@ -24,7 +24,7 @@ sealed class ConsentUIEvent : UIEvent {
  * @property isCrashReportsAllowed switch of the crash reports. Only used while choosing separately.
  */
 @Immutable
-data class ConsentUIState(
+internal data class ConsentUIState(
     val canChooseSeparately: Boolean = false,
     val isChoosingSeparately: Boolean = false,
     val isAnalyticsAllowed: Boolean = false,
@@ -32,7 +32,7 @@ data class ConsentUIState(
 ) : UIState()
 
 /** User inputs of the data consent screen, handled by [ConsentViewModel]. */
-sealed class ConsentAction : Action {
+internal sealed class ConsentAction : Action {
 
     /** "Accept": allows usage statistics and crash reports. */
     data object OnAcceptClicked : ConsentAction()

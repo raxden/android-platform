@@ -10,6 +10,7 @@ Back to the [root README](../../README.md).
 | Theme | `Theme`, `ThemeProvider`, `ThemeManager`, `ThemeSource`, `ThemeDelegate` | [Theme](docs/theme.md) |
 | Screens | `FeatureScreen`, `Component`, `ScreenState`, `LayoutProvider`, `ContentProvider`, `Navigator` | [Screens and navigation](docs/screens.md) |
 | Components | `Button`, `TopBar`, `IconButton`, `Dialog`, `BottomSheet`, `Item`, `Label`, `Skeleton`, ... | [Components](docs/components.md) |
+| Modals from code | `ActivityModalHost` | Shows a composable over an activity and waits for its answer. See its KDoc. |
 | Motion and haptics | `pressScale`, `appearShine`, `rememberReducedMotion`, `AppHaptics` | [Motion and haptics](docs/motion-and-haptics.md) |
 | Mappers and models | `ErrorModel`, `ErrorModelDataMapper`, `DurationModelMapper`, `DateDataMapper` | below |
 

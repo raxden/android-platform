@@ -1,5 +1,6 @@
 package com.raxdenstudios.platform.consent.initializer
 
+import android.app.Activity
 import android.content.Context
 import androidx.activity.ComponentActivity
 import com.raxdenstudios.commons.core.Answer
@@ -9,12 +10,14 @@ import com.raxdenstudios.platform.consent.domain.ApplyConsentUseCase
 import com.raxdenstudios.platform.consent.domain.RefreshConsentPolicyUseCase
 import com.raxdenstudios.platform.consent.domain.RegisterConsentLaunchUseCase
 import com.raxdenstudios.platform.consent.test.testFailure
+import com.raxdenstudios.platform.consent.ui.prompt.ConsentActivities
 import com.raxdenstudios.platform.core.domain.model.Failure
 import com.raxdenstudios.platform.core.initializer.DIInitializer
 import io.mockk.coEvery
 import io.mockk.coVerify
 import io.mockk.coVerifyOrder
 import io.mockk.mockk
+import io.mockk.verify
 import kotlinx.coroutines.CompletableDeferred
 import kotlinx.coroutines.ExperimentalCoroutinesApi
 import kotlinx.coroutines.delay
@@ -44,6 +47,7 @@ internal class ConsentInitializerTest {
     private val applyConsentUseCase: ApplyConsentUseCase = mockk()
     private val refreshConsentPolicyUseCase: RefreshConsentPolicyUseCase = mockk()
     private val registerConsentLaunchUseCase: RegisterConsentLaunchUseCase = mockk()
+    private val consentActivities: ConsentActivities = mockk(relaxed = true)
     private val context: Context get() = RuntimeEnvironment.getApplication()
 
     @Before
@@ -169,6 +173,42 @@ internal class ConsentInitializerTest {
     }
 
     @Test
+    fun `Given the initializer When it is created Then the activities start being tracked`() = runTest {
+        createInitializer()
+
+        verify(exactly = 1) { consentActivities.startTracking() }
+    }
+
+    @Test
+    fun `Given the initializer When a ComponentActivity resumes Then it is reported as resumed`() = runTest {
+        createInitializer()
+        val controller = Robolectric.buildActivity(ComponentActivity::class.java).setup()
+
+        verify(exactly = 1) { consentActivities.onResumed(controller.get()) }
+        verify(exactly = 0) { consentActivities.onPaused(any()) }
+    }
+
+    @Test
+    fun `Given a resumed ComponentActivity When it pauses Then it is reported as paused`() = runTest {
+        createInitializer()
+        val controller = Robolectric.buildActivity(ComponentActivity::class.java).setup()
+
+        controller.pause()
+
+        verify(exactly = 1) { consentActivities.onPaused(controller.get()) }
+    }
+
+    @Test
+    fun `Given the initializer When a plain Activity resumes and pauses Then it is ignored`() = runTest {
+        createInitializer()
+
+        Robolectric.buildActivity(Activity::class.java).setup().pause()
+
+        verify(exactly = 0) { consentActivities.onResumed(any()) }
+        verify(exactly = 0) { consentActivities.onPaused(any()) }
+    }
+
+    @Test
     fun `When dependencies are requested Then DIInitializer is the only one`() {
         assertEquals(listOf(DIInitializer::class.java), ConsentInitializer().dependencies())
     }
@@ -184,6 +224,7 @@ internal class ConsentInitializerTest {
                     single { applyConsentUseCase }
                     single { refreshConsentPolicyUseCase }
                     single { registerConsentLaunchUseCase }
+                    single { consentActivities }
                 },
             )
         }

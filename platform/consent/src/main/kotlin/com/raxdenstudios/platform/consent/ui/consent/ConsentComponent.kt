@@ -10,11 +10,8 @@ import com.raxdenstudios.platform.consent.ui.consent.view.ConsentIllustration
 import com.raxdenstudios.platform.ui.Component
 import com.raxdenstudios.platform.ui.ScreenState
 
-/**
- * Full screen that asks for the data consent in place of the app. Apps normally use
- * [com.raxdenstudios.platform.consent.ui.gate.ConsentGate], which shows it only when the user has to be asked.
- */
-class ConsentComponent(
+/** Full screen that asks for the data consent. */
+internal class ConsentComponent(
     modifier: Modifier = Modifier,
     screenState: ScreenState,
     viewModel: ConsentViewModel,

@@ -21,7 +21,9 @@ internal class ResolveConsentRequirementUseCaseImplTest {
 
     private val repository: ConsentRepository = mockk()
 
-    private val useCase = ResolveConsentRequirementUseCaseImpl(repository = repository)
+    private val useCase = ResolveConsentRequirementUseCaseImpl(repository = repository, collectsWhenNotAsked = false)
+
+    private val collectingUseCase = ResolveConsentRequirementUseCaseImpl(repository, collectsWhenNotAsked = true)
 
     private val regionCountryCodes = listOf("ES", "DE", "GB", "CH", "NO", "RE")
     private val outsideCountryCodes = listOf("US", "AR", "JP")
@@ -308,5 +310,109 @@ internal class ResolveConsentRequirementUseCaseImplTest {
             givenCountry("US", DeviceCountry.Source.NETWORK)
 
             assertEquals(Answer.Success(ConsentState(granted, isPending = false)), resolve())
+        }
+
+    // collectsWhenNotAsked = true.
+
+    private suspend fun resolveCollectingIn(
+        mode: ConsentMode,
+        countryCode: String,
+    ): Answer<ConsentState, Failure> {
+        givenPolicy(ConsentPolicy(mode = mode))
+        givenCountry(countryCode, DeviceCountry.Source.NETWORK)
+        return collectingUseCase(ResolveConsentRequirementUseCase.Params)
+    }
+
+    @Test
+    fun `Given collectsWhenNotAsked and OFF in the region When resolved Then it is granted and not pending`() =
+        runTest {
+            regionCountryCodes.forEach { countryCode ->
+                assertEquals(
+                    countryCode,
+                    Answer.Success(ConsentState(granted, isPending = false)),
+                    resolveCollectingIn(ConsentMode.OFF, countryCode),
+                )
+            }
+        }
+
+    @Test
+    fun `Given collectsWhenNotAsked and OFF outside the region When resolved Then it is granted and not pending`() =
+        runTest {
+            outsideCountryCodes.forEach { countryCode ->
+                assertEquals(
+                    countryCode,
+                    Answer.Success(ConsentState(granted, isPending = false)),
+                    resolveCollectingIn(ConsentMode.OFF, countryCode),
+                )
+            }
+        }
+
+    @Test
+    fun `Given collectsWhenNotAsked and OFF with an unknown country When resolved Then it is granted`() = runTest {
+        givenPolicy(ConsentPolicy(mode = ConsentMode.OFF))
+        coEvery { repository.getDeviceCountry() } returns Answer.Failure(testFailure)
+
+        assertEquals(
+            Answer.Success(ConsentState(granted, isPending = false)),
+            collectingUseCase(ResolveConsentRequirementUseCase.Params),
+        )
+    }
+
+    @Test
+    fun `Given collectsWhenNotAsked and an unreadable policy in the region When resolved Then it is denied`() =
+        runTest {
+            coEvery { repository.getPolicy() } returns Answer.Failure(testFailure)
+            givenCountry("ES", DeviceCountry.Source.NETWORK)
+
+            assertEquals(
+                Answer.Success(ConsentState(denied, isPending = false)),
+                collectingUseCase(ResolveConsentRequirementUseCase.Params),
+            )
+        }
+
+    @Test
+    fun `Given collectsWhenNotAsked and an unreadable policy outside the region When resolved Then it is granted`() =
+        runTest {
+            coEvery { repository.getPolicy() } returns Answer.Failure(testFailure)
+            givenCountry("US", DeviceCountry.Source.NETWORK)
+
+            assertEquals(
+                Answer.Success(ConsentState(granted, isPending = false)),
+                collectingUseCase(ResolveConsentRequirementUseCase.Params),
+            )
+        }
+
+    @Test
+    fun `Given collectsWhenNotAsked and REGION in the region When resolved Then it is denied and pending`() = runTest {
+        regionCountryCodes.forEach { countryCode ->
+            assertEquals(
+                countryCode,
+                Answer.Success(ConsentState(denied, isPending = true)),
+                resolveCollectingIn(ConsentMode.REGION, countryCode),
+            )
+        }
+    }
+
+    @Test
+    fun `Given collectsWhenNotAsked and EVERYONE When resolved Then it is denied and pending`() = runTest {
+        (regionCountryCodes + outsideCountryCodes).forEach { countryCode ->
+            assertEquals(
+                countryCode,
+                Answer.Success(ConsentState(denied, isPending = true)),
+                resolveCollectingIn(ConsentMode.EVERYONE, countryCode),
+            )
+        }
+    }
+
+    @Test
+    fun `Given collectsWhenNotAsked and REGION outside the region When resolved Then it is granted as before`() =
+        runTest {
+            outsideCountryCodes.forEach { countryCode ->
+                assertEquals(
+                    countryCode,
+                    Answer.Success(ConsentState(granted, isPending = false)),
+                    resolveCollectingIn(ConsentMode.REGION, countryCode),
+                )
+            }
         }
 }

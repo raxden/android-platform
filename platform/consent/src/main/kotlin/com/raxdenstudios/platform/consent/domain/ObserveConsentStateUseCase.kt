@@ -21,7 +21,8 @@ import kotlinx.coroutines.flow.map
  *
  * A saved answer always wins over the remote mode, unless `consent_version` went up after it: then the user is asked
  * again and nothing is collected until the new answer. With the mode `off` nobody is asked, so an old answer can
- * only turn collection off, never on where the law asks for consent.
+ * only turn collection off, never on where the law asks for consent. Only with `collectsWhenNotAsked` an old yes keeps
+ * it on there too.
  *
  * Before the launch set in `consent_show_on_launch` nobody is asked: [ConsentState.isPending] is false, and collection
  * stays off for whoever will be asked.

@@ -1,8 +1,10 @@
 package com.raxdenstudios.platform.consent.di
 
+import androidx.compose.runtime.Composable
 import com.raxdenstudios.platform.consent.di.module.ConsentDataDIModule
 import com.raxdenstudios.platform.consent.di.module.ConsentDomainDIModule
 import com.raxdenstudios.platform.consent.di.module.ConsentUIDIModule
+import com.raxdenstudios.platform.consent.ui.consent.view.ConsentIllustration
 import com.raxdenstudios.platform.core.di.DILibrary
 import com.raxdenstudios.platform.core.di.DIModule
 
@@ -44,20 +46,23 @@ import com.raxdenstudios.platform.core.di.DIModule
  *
  * ## Usage
  *
- * ```kotlin
- * ConsentGate(screenState = screenState) {
- *     NavHost(...)
- * }
- * ```
+ * Call [com.raxdenstudios.platform.consent.domain.RequestConsentUseCase] from the ViewModel of the first screen. The
+ * question takes its colours from the `ThemeProvider` of Koin.
  *
  * @param privacyPolicyUrl web page with the privacy policy of the app, opened from the question.
  * @param isCrashReportingAvailable whether this build may send crash reports at all, once they are allowed. Pass it
  * from the build type of the app: a library `BuildConfig.DEBUG` is always `false` for apps.
+ * @param collectsWhenNotAsked whether both services are on, also where the law asks for consent, for a user without an
+ * answer while the question is turned off in Remote Config or its values have not arrived yet. `false` by default. With
+ * `true` the app collects without permission there, so check it with a lawyer first. A saved "no" is always respected.
+ * @param illustration picture above the title of the question; a muted shield by default.
  * @throws IllegalArgumentException if [privacyPolicyUrl] is blank.
  */
 class ConsentDILibrary(
     private val privacyPolicyUrl: String,
     private val isCrashReportingAvailable: Boolean,
+    private val collectsWhenNotAsked: Boolean = false,
+    private val illustration: @Composable () -> Unit = { ConsentIllustration() },
 ) : DILibrary {
 
     init {
@@ -68,7 +73,7 @@ class ConsentDILibrary(
 
     override fun getModules(): List<DIModule> = listOf(
         ConsentDataDIModule(isCrashReportingAvailable),
-        ConsentDomainDIModule(),
-        ConsentUIDIModule(privacyPolicyUrl),
+        ConsentDomainDIModule(collectsWhenNotAsked),
+        ConsentUIDIModule(privacyPolicyUrl, illustration),
     )
 }

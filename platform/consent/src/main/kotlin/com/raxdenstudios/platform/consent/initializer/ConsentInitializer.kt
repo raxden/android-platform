@@ -3,6 +3,7 @@ package com.raxdenstudios.platform.consent.initializer
 import android.app.Activity
 import android.content.Context
 import android.os.Bundle
+import androidx.activity.ComponentActivity
 import androidx.startup.Initializer
 import com.raxdenstudios.commons.android.ext.registerActivityLifecycleCallbacksOnApplication
 import com.raxdenstudios.commons.android.util.ActivityLifecycleCallbacksAdapter
@@ -11,6 +12,7 @@ import com.raxdenstudios.commons.coroutines.CoroutineScopeProvider
 import com.raxdenstudios.platform.consent.domain.ApplyConsentUseCase
 import com.raxdenstudios.platform.consent.domain.RefreshConsentPolicyUseCase
 import com.raxdenstudios.platform.consent.domain.RegisterConsentLaunchUseCase
+import com.raxdenstudios.platform.consent.ui.prompt.ConsentActivities
 import com.raxdenstudios.platform.core.initializer.DIInitializer
 import kotlinx.coroutines.launch
 import kotlinx.coroutines.runBlocking
@@ -29,6 +31,8 @@ import timber.log.Timber
  *
  * It also counts the launches of the app for `consent_show_on_launch`: one for each process that opens an activity. A
  * process started only by a notification, an alarm or a worker does not count.
+ *
+ * And it tells [com.raxdenstudios.platform.consent.domain.RequestConsentUseCase] which activity is on screen.
  *
  * ## Setup
  *
@@ -52,13 +56,15 @@ class ConsentInitializer :
     private val refreshConsentPolicyUseCase: RefreshConsentPolicyUseCase by inject()
     private val registerConsentLaunchUseCase: RegisterConsentLaunchUseCase by inject()
     private val coroutineScopeProvider: CoroutineScopeProvider by inject()
+    private val consentActivities: ConsentActivities by inject()
 
     override fun create(
         context: Context,
     ) {
         applyConsent()
         refreshPolicy()
-        context.registerActivityLifecycleCallbacksOnApplication(LaunchCallbacks())
+        context.registerActivityLifecycleCallbacksOnApplication(ConsentCallbacks())
+        consentActivities.startTracking()
     }
 
     private fun applyConsent() {
@@ -84,7 +90,7 @@ class ConsentInitializer :
         DIInitializer::class.java,
     )
 
-    private inner class LaunchCallbacks : ActivityLifecycleCallbacksAdapter() {
+    private inner class ConsentCallbacks : ActivityLifecycleCallbacksAdapter() {
 
         /** Whether this process was already counted; used only on the main thread by the callbacks. */
         private var isRegistered = false
@@ -96,6 +102,18 @@ class ConsentInitializer :
             if (isRegistered) return
             isRegistered = true
             registerLaunch()
+        }
+
+        override fun onActivityResumed(
+            activity: Activity,
+        ) {
+            if (activity is ComponentActivity) consentActivities.onResumed(activity)
+        }
+
+        override fun onActivityPaused(
+            activity: Activity,
+        ) {
+            if (activity is ComponentActivity) consentActivities.onPaused(activity)
         }
     }
 }

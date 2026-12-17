@@ -33,7 +33,7 @@ publishLibrary {
 
 dependencies {
     implementation(projects.platform.core)
-    // api: ConsentGate takes a ScreenState, and ConsentRemoteParams gives RemoteParam values.
+    // api: ConsentSettingsSection takes a ScreenState, and ConsentRemoteParams gives RemoteParam values.
     api(projects.platform.ui)
     api(projects.platform.featureflag)
 

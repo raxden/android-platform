@@ -10,6 +10,8 @@ import com.raxdenstudios.platform.consent.domain.RefreshConsentPolicyUseCase
 import com.raxdenstudios.platform.consent.domain.RefreshConsentPolicyUseCaseImpl
 import com.raxdenstudios.platform.consent.domain.RegisterConsentLaunchUseCase
 import com.raxdenstudios.platform.consent.domain.RegisterConsentLaunchUseCaseImpl
+import com.raxdenstudios.platform.consent.domain.RequestConsentUseCase
+import com.raxdenstudios.platform.consent.domain.RequestConsentUseCaseImpl
 import com.raxdenstudios.platform.consent.domain.ResolveConsentRequirementUseCase
 import com.raxdenstudios.platform.consent.domain.ResolveConsentRequirementUseCaseImpl
 import com.raxdenstudios.platform.consent.domain.SaveConsentUseCase
@@ -20,7 +22,9 @@ import org.koin.core.module.dsl.factoryOf
 import org.koin.dsl.bind
 import org.koin.dsl.module
 
-internal class ConsentDomainDIModule : DIModule {
+internal class ConsentDomainDIModule(
+    private val collectsWhenNotAsked: Boolean,
+) : DIModule {
 
     override fun get(): Module = module {
         factoryOf(::ApplyConsentUseCaseImpl) bind ApplyConsentUseCase::class
@@ -28,7 +32,10 @@ internal class ConsentDomainDIModule : DIModule {
         factoryOf(::ObserveConsentStateUseCaseImpl) bind ObserveConsentStateUseCase::class
         factoryOf(::RefreshConsentPolicyUseCaseImpl) bind RefreshConsentPolicyUseCase::class
         factoryOf(::RegisterConsentLaunchUseCaseImpl) bind RegisterConsentLaunchUseCase::class
-        factoryOf(::ResolveConsentRequirementUseCaseImpl) bind ResolveConsentRequirementUseCase::class
+        single<RequestConsentUseCase> { RequestConsentUseCaseImpl(observeConsentStateUseCase = get(), prompt = get()) }
+        factory<ResolveConsentRequirementUseCase> {
+            ResolveConsentRequirementUseCaseImpl(repository = get(), collectsWhenNotAsked = collectsWhenNotAsked)
+        }
         factoryOf(::SaveConsentUseCaseImpl) bind SaveConsentUseCase::class
     }
 }
