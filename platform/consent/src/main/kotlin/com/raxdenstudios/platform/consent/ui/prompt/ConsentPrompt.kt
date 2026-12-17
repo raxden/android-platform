@@ -18,8 +18,8 @@ internal interface ConsentPrompt {
 
     /**
      * Shows the question and keeps it on screen until the caller is cancelled: the answer is saved by the question
-     * itself. It waits for an activity when there is none, and moves to the new one when the activity is created
-     * again, for example after a rotation.
+     * itself. It waits until an activity that may show it is on screen, and moves to the new one when the activity
+     * is created again, for example after a rotation.
      *
      * It only returns when the question cannot be shown, for example because `ConsentInitializer` is not declared.
      */
@@ -28,6 +28,7 @@ internal interface ConsentPrompt {
 
 internal class ConsentPromptImpl(
     private val activities: ConsentActivities,
+    private val canShowOver: (ComponentActivity) -> Boolean,
     private val illustration: @Composable () -> Unit,
     themeProvider: ThemeProvider,
 ) : ConsentPrompt {
@@ -40,14 +41,13 @@ internal class ConsentPromptImpl(
             return Answer.Failure(notTrackingFailure)
         }
         while (true) {
-            val answer = showUntilDestroyed(activities.awaitResumed())
+            val answer = showUntilDestroyed()
             if (answer is Answer.Failure) return answer
         }
     }
 
-    private suspend fun showUntilDestroyed(
-        activity: ComponentActivity,
-    ): Answer<Unit, Failure> = coRunCatching {
+    private suspend fun showUntilDestroyed(): Answer<Unit, Failure> = coRunCatching {
+        val activity = activities.awaitResumed(canShowOver)
         hidingFromAccessibility(activity.contentViews()) {
             modalHost.show(activity, onDestroyAnswer = Unit) {
                 ConsentPromptContent(

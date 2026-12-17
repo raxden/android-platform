@@ -34,6 +34,8 @@ internal class ConsentActivities {
         resumed.compareAndSet(expect = activity, update = null)
     }
 
-    /** The activity on screen. Suspends until there is one. */
-    suspend fun awaitResumed(): ComponentActivity = resumed.filterNotNull().first()
+    /** The activity on screen. Suspends until there is one that [accepts] lets through. */
+    suspend fun awaitResumed(
+        accepts: (ComponentActivity) -> Boolean,
+    ): ComponentActivity = resumed.filterNotNull().first(accepts)
 }

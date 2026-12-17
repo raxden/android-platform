@@ -38,7 +38,7 @@ internal class ConsentActivitiesTest {
     @Test
     fun `Given no activity is resumed When awaiting Then it waits until one resumes`() = runTest {
         val activity = newActivity()
-        val awaited = async { activities.awaitResumed() }
+        val awaited = async { activities.awaitResumed(ANY) }
         runCurrent()
         assertFalse(awaited.isCompleted)
 
@@ -54,7 +54,7 @@ internal class ConsentActivitiesTest {
         val activity = newActivity()
         activities.onResumed(activity)
 
-        assertSame(activity, activities.awaitResumed())
+        assertSame(activity, activities.awaitResumed(ANY))
     }
 
     @Test
@@ -63,7 +63,7 @@ internal class ConsentActivitiesTest {
         activities.onResumed(activity)
         activities.onPaused(activity)
 
-        val awaited = async { activities.awaitResumed() }
+        val awaited = async { activities.awaitResumed(ANY) }
         runCurrent()
 
         assertFalse(awaited.isCompleted)
@@ -79,7 +79,7 @@ internal class ConsentActivitiesTest {
 
         activities.onPaused(older)
 
-        assertSame(newer, activities.awaitResumed())
+        assertSame(newer, activities.awaitResumed(ANY))
     }
 
     @Test
@@ -90,6 +90,26 @@ internal class ConsentActivitiesTest {
 
         activities.onResumed(activity)
 
-        assertSame(activity, activities.awaitResumed())
+        assertSame(activity, activities.awaitResumed(ANY))
+    }
+
+    @Test
+    fun `Given a rejected activity is resumed When awaiting Then it waits until an accepted one resumes`() = runTest {
+        val rejected = newActivity()
+        val accepted = newActivity()
+        activities.onResumed(rejected)
+        val awaited = async { activities.awaitResumed { it !== rejected } }
+        runCurrent()
+        assertFalse(awaited.isCompleted)
+
+        activities.onResumed(accepted)
+        runCurrent()
+
+        assertTrue(awaited.isCompleted)
+        assertSame(accepted, awaited.await())
+    }
+
+    private companion object {
+        val ANY: (ComponentActivity) -> Boolean = { true }
     }
 }

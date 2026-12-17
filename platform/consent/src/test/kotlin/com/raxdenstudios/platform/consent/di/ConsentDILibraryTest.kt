@@ -1,6 +1,7 @@
 package com.raxdenstudios.platform.consent.di
 
 import android.content.SharedPreferences
+import androidx.activity.ComponentActivity
 import com.google.firebase.analytics.FirebaseAnalytics
 import com.raxdenstudios.commons.core.Answer
 import com.raxdenstudios.platform.consent.data.datasource.local.ConsentLaunchLocalDataSource
@@ -45,6 +46,7 @@ import org.junit.Assert.assertEquals
 import org.junit.Assert.assertNotNull
 import org.junit.Assert.assertNotSame
 import org.junit.Assert.assertSame
+import org.junit.Assert.assertTrue
 import org.junit.Assert.fail
 import org.junit.Before
 import org.junit.Test
@@ -53,6 +55,7 @@ import org.koin.android.ext.koin.androidContext
 import org.koin.core.Koin
 import org.koin.dsl.koinApplication
 import org.koin.dsl.module
+import org.robolectric.Robolectric
 import org.robolectric.RobolectricTestRunner
 import org.robolectric.RuntimeEnvironment
 import org.robolectric.annotation.Config
@@ -92,6 +95,18 @@ internal class ConsentDILibraryTest {
         val library = ConsentDILibrary(privacyPolicyUrl = URL, isCrashReportingAvailable = false)
 
         assertEquals(3, library.getModules().size)
+    }
+
+    @Test
+    fun `Given the default library When asking which activities may be covered Then every one is accepted`() {
+        val field = ConsentDILibrary::class.java.getDeclaredField("canShowOver").apply { isAccessible = true }
+        val library = ConsentDILibrary(privacyPolicyUrl = URL, isCrashReportingAvailable = true)
+
+        @Suppress("UNCHECKED_CAST")
+        val canShowOver = field.get(library) as (ComponentActivity) -> Boolean
+
+        assertTrue(canShowOver(Robolectric.buildActivity(ComponentActivity::class.java).get()))
+        assertTrue(canShowOver(mockk(relaxed = true)))
     }
 
     @Test
