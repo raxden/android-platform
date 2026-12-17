@@ -1,6 +1,5 @@
 package com.raxdenstudios.platform.device.inapp
 
-import android.view.ViewGroup
 import androidx.activity.ComponentActivity
 import androidx.compose.foundation.Image
 import androidx.compose.foundation.layout.Row
@@ -18,20 +17,16 @@ import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.graphics.asImageBitmap
-import androidx.compose.ui.platform.ComposeView
-import androidx.compose.ui.platform.ViewCompositionStrategy
 import androidx.compose.ui.unit.dp
 import androidx.core.graphics.drawable.toBitmap
-import androidx.lifecycle.DefaultLifecycleObserver
-import androidx.lifecycle.LifecycleOwner
 import com.raxdenstudios.commons.android.compose.model.StringResource.PlainText
 import com.raxdenstudios.commons.android.compose.model.StringResource.ResourceId
 import com.raxdenstudios.platform.device.R
+import com.raxdenstudios.platform.device.modal.ActivityModalHost
 import com.raxdenstudios.platform.ui.composable.BottomSheet
 import com.raxdenstudios.platform.ui.composable.Label
 import com.raxdenstudios.platform.ui.composable.Spacer
 import com.raxdenstudios.platform.ui.theme.ThemeProvider
-import kotlinx.coroutines.CompletableDeferred
 import kotlinx.coroutines.isActive
 import kotlinx.coroutines.launch
 
@@ -67,92 +62,27 @@ internal interface InAppSharePrompt {
 }
 
 /**
- * Hosts [BottomSheet.Simple] on a standalone [ComposeView] attached to the activity decor view,
- * since [InAppSharePrompt] is shown from a context without its own `setContent`. The sheet is
- * wrapped in the [ThemeProvider] registered in DI — `DefaultThemeProvider` by default, or the
- * provider the host app overrides it with — so it follows the app palette and light/dark
- * preference instead of the stock Material 3 color scheme. The sheet answer is bridged into a
- * [CompletableDeferred] that also completes with `false` from a [DefaultLifecycleObserver] when
- * the activity is destroyed, so the suspended caller never waits forever on a sheet that can no
- * longer be answered.
+ * Shows [BottomSheet.Simple] through [ActivityModalHost], which themes it, answers `false` when the
+ * activity is destroyed and tears its window down.
  *
- * The prompt's window lifecycle is bound to composition disposal: `ModalBottomSheet` keeps its
- * dialog window attached until it leaves the composition, so the sheet is only composed while
- * visible and [show] disposes the composition before removing the view — the
- * [ViewCompositionStrategy.DisposeOnViewTreeLifecycleDestroyed] strategy alone would not dispose
- * on view removal and would leave the window blocking the activity. The answer is emitted when
- * the hide animation finishes or is cancelled, so [show] always resumes its caller.
+ * `ModalBottomSheet` keeps its dialog window attached until it leaves the composition, so the sheet is
+ * only composed while visible. The answer is emitted when the hide animation finishes or is cancelled,
+ * so [show] always resumes its caller.
  */
 internal class InAppSharePromptImpl(
-    private val themeProvider: ThemeProvider,
+    themeProvider: ThemeProvider,
 ) : InAppSharePrompt {
+
+    private val modalHost = ActivityModalHost(themeProvider)
 
     override suspend fun show(
         activity: ComponentActivity,
-    ): Boolean {
-        val answer = CompletableDeferred<Boolean>()
-        val composeView = buildComposeView(activity, answer)
-        val observer = closeOnDestroy(answer)
-        activity.lifecycle.addObserver(observer)
-        attach(activity, composeView)
-        return try {
-            answer.await()
-        } finally {
-            activity.lifecycle.removeObserver(observer)
-            detach(activity, composeView)
-        }
-    }
-
-    private fun buildComposeView(
-        activity: ComponentActivity,
-        answer: CompletableDeferred<Boolean>,
-    ): ComposeView = ComposeView(activity).apply {
-        setViewCompositionStrategy(ViewCompositionStrategy.DisposeOnViewTreeLifecycleDestroyed)
-        setContent {
-            themeProvider.Apply {
-                InAppSharePromptSheet(
-                    activity = activity,
-                    onShare = { answer.complete(true) },
-                    onDismiss = { answer.complete(false) },
-                )
-            }
-        }
-    }
-
-    private fun attach(
-        activity: ComponentActivity,
-        composeView: ComposeView,
-    ) {
-        val content = activity.findViewById<ViewGroup>(android.R.id.content)
-        content.addView(
-            composeView,
-            ViewGroup.LayoutParams.MATCH_PARENT,
-            ViewGroup.LayoutParams.MATCH_PARENT,
+    ): Boolean = modalHost.show(activity, onDestroyAnswer = false) { answer ->
+        InAppSharePromptSheet(
+            activity = activity,
+            onShare = { answer(true) },
+            onDismiss = { answer(false) },
         )
-    }
-
-    /**
-     * The composition must be disposed before the view is removed: the chosen strategy only
-     * disposes on lifecycle destruction, so without this the sheet's window would outlive the
-     * modal and keep intercepting touches over the activity.
-     */
-    private fun detach(
-        activity: ComponentActivity,
-        composeView: ComposeView,
-    ) {
-        composeView.disposeComposition()
-        val content = activity.findViewById<ViewGroup>(android.R.id.content)
-        content.removeView(composeView)
-    }
-
-    private fun closeOnDestroy(
-        answer: CompletableDeferred<Boolean>,
-    ): DefaultLifecycleObserver = object : DefaultLifecycleObserver {
-        override fun onDestroy(
-            owner: LifecycleOwner,
-        ) {
-            answer.complete(false)
-        }
     }
 }
 

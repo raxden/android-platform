@@ -48,6 +48,11 @@ module {
 
 The filter is read from Koin once. Its `accepts(activity)` runs for every created activity. The default is `EngagementPromptsActivityFilter.All`.
 
+## Permission rationale
+
+`RequestPermissionWithRationaleUseCase` shows its modal on the activities attached to the `PermissionsManager` from Koin.
+So `PermissionsInitializer` is all it needs. See [Permissions](permissions.md).
+
 ## Order
 
 `dependencies()` is empty in both. App Startup gives no order between them or between them and the app callbacks.
@@ -61,5 +66,6 @@ Keep only the app-specific attaches in an app initializer. If both stay, every a
 ## See also
 
 - [In-app review and share](in-app-review-and-share.md)
+- [Permissions](permissions.md)
 - [platform-engagement](../../engagement/README.md)
 - [platform-device README](../README.md)

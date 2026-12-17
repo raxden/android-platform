@@ -2,6 +2,7 @@ import com.raxdenstudios.publishing.model.Coordinates
 import com.raxdenstudios.publishing.model.Developer
 import extension.debugImplementationBundle
 import extension.implementationBundle
+import extension.testImplementationBundle
 
 plugins {
     alias(libs.plugins.android.versioning)
@@ -11,6 +12,10 @@ plugins {
 
 android {
     namespace = "com.raxdenstudios.platform.device"
+
+    testOptions {
+        unitTests.isIncludeAndroidResources = true
+    }
 }
 
 versioning {
@@ -35,9 +40,10 @@ dependencies {
 
     implementation(platform(libs.commons.bom))
     implementation(libs.commons.android)
-    implementation(libs.commons.android.compose)
     implementation(libs.commons.core)
     implementation(libs.commons.coroutines)
+    // api: PermissionRationale takes its texts as StringResource.
+    api(libs.commons.android.compose)
     api(libs.commons.permissions)
     // api: the public initializers implement Initializer, so apps that reference them need it too.
     api(libs.androidx.startup)
@@ -58,4 +64,6 @@ dependencies {
     testImplementation(libs.commons.coroutines.test)
     testImplementation(libs.truth)
     testImplementation(libs.mockk.android)
+    testImplementation(libs.robolectric)
+    testImplementationBundle(libs.bundles.test.android.compose)
 }
