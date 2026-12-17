@@ -2,7 +2,7 @@
 <resources>
     <!-- in-app share prompt -->
     <string name="in_app_share_prompt_title">Help je me %1$s bekender te maken?</string>
-    <string name="in_app_share_prompt_message">Als je de app leuk vindt, is het aanbevelen ervan aan iemand een geweldige manier om dit kleine project te laten groeien. Bedankt voor je steun!</string>
+    <string name="in_app_share_prompt_message">Vind je de app leuk? Door hem aan iemand aan te raden, help je dit kleine project enorm om te blijven groeien. Bedankt voor je steun!</string>
     <string name="in_app_share_prompt_positive">%1$s delen</string>
     <string name="in_app_share_prompt_negative">Niet nu</string>
 
