@@ -80,11 +80,12 @@ internal class InAppShareImplTest {
     }
 
     @Test
-    fun `Given no activity attached When launch Then returns resource not found failure`() = runTest {
+    fun `Given no activity attached When launch Then returns no activity failure without tracking it`() = runTest {
         val result = inAppShare.launch(InAppShareContent(subject = "subject", text = "text"))
 
         assertThat(result).isEqualTo(Answer.Failure(Failure.ResourceNotFound("No resumed activity attached")))
-        verify { tracker.failed(InAppShareTracker.Reason.NO_ACTIVITY) }
+        assertThat((result as Answer.Failure).value.isNoResumedActivity()).isTrue()
+        verify(exactly = 0) { tracker.failed(any()) }
     }
 
     @Test
@@ -105,7 +106,7 @@ internal class InAppShareImplTest {
             assertThat(result).isEqualTo(
                 Answer.Failure(Failure.ResourceNotFound(NO_RESUMED_ACTIVITY)),
             )
-            verify(exactly = 1) { tracker.failed(InAppShareTracker.Reason.NO_ACTIVITY) }
+            verify(exactly = 0) { tracker.failed(any()) }
             coVerify(exactly = 0) { prompt.show(any()) }
             verify(exactly = 0) { shareLauncher.launch(any()) }
         }
@@ -120,7 +121,7 @@ internal class InAppShareImplTest {
             assertThat(result).isEqualTo(
                 Answer.Failure(Failure.ResourceNotFound(NO_RESUMED_ACTIVITY)),
             )
-            verify(exactly = 1) { tracker.failed(InAppShareTracker.Reason.NO_ACTIVITY) }
+            verify(exactly = 0) { tracker.failed(any()) }
             coVerify(exactly = 0) { prompt.show(any()) }
             verify(exactly = 0) { shareLauncher.launch(any()) }
         }
@@ -169,8 +170,7 @@ internal class InAppShareImplTest {
             assertThat(result).isEqualTo(
                 Answer.Failure(Failure.ResourceNotFound(NO_RESUMED_ACTIVITY)),
             )
-            verify { tracker.failed(InAppShareTracker.Reason.NO_ACTIVITY) }
-            verify(exactly = 0) { tracker.failed(InAppShareTracker.Reason.ALREADY_IN_PROGRESS) }
+            verify(exactly = 0) { tracker.failed(any()) }
             coVerify(exactly = 0) { prompt.show(any()) }
             pending.cancel()
         }
@@ -217,18 +217,19 @@ internal class InAppShareImplTest {
     }
 
     @Test
-    fun `Given attached activity destroyed When launch Then returns resource not found failure`() = runTest {
-        attachActivity()
-        inAppShare.onDestroy(activity)
+    fun `Given attached activity destroyed When launch Then returns no activity failure without tracking it`() =
+        runTest {
+            attachActivity()
+            inAppShare.onDestroy(activity)
 
-        val result = inAppShare.launch(InAppShareContent(subject = "subject", text = "text"))
+            val result = inAppShare.launch(InAppShareContent(subject = "subject", text = "text"))
 
-        assertThat(result).isEqualTo(
-            Answer.Failure(Failure.ResourceNotFound("No resumed activity attached")),
-        )
-        verify { lifecycle.removeObserver(inAppShare) }
-        verify { tracker.failed(InAppShareTracker.Reason.NO_ACTIVITY) }
-    }
+            assertThat(result).isEqualTo(
+                Answer.Failure(Failure.ResourceNotFound("No resumed activity attached")),
+            )
+            verify { lifecycle.removeObserver(inAppShare) }
+            verify(exactly = 0) { tracker.failed(any()) }
+        }
 
     @Test
     fun `Given the prompt is accepted When launch Then tracks the prompt and opens the sheet`() = runTest {

@@ -44,8 +44,10 @@ internal interface InAppShareTracker {
     fun dismissed()
 
     /**
-     * Fires `in_app_share_failed` when [InAppShare.launch] returns a failure. The [reason] is
-     * sent lowercase as the `reason` param.
+     * Fires `in_app_share_failed` when [InAppShare.launch] or [InAppShare.share] returns a
+     * failure, except when [InAppShare.launch] finds no resumed activity: that automatic prompt is
+     * expected to be retried, so it is not counted as a failure. The [reason] is sent lowercase as
+     * the `reason` param.
      */
     fun failed(
         reason: Reason,
@@ -57,7 +59,10 @@ internal interface InAppShareTracker {
      */
     enum class Reason {
 
-        /** No activity (and therefore no result launcher) is attached to [InAppShare]. */
+        /**
+         * No resumed activity (and therefore no result launcher) is attached to [InAppShare].
+         * Only sent by [InAppShare.share]; [InAppShare.launch] does not report it.
+         */
         NO_ACTIVITY,
 
         /** A previous share is still in flight. */

@@ -43,6 +43,7 @@ dependencies {
     implementation(libs.commons.coroutines)
     implementation(libs.timber)
 
+    implementationBundle(libs.bundles.firebase)
     implementationBundle(libs.bundles.koin)
     implementationBundle(libs.bundles.room)
 

@@ -9,6 +9,8 @@ import com.raxdenstudios.platform.engagement.data.datasource.local.mapper.Engage
 import com.raxdenstudios.platform.engagement.data.datasource.local.mapper.EngagementEntityDataMapperImpl
 import com.raxdenstudios.platform.engagement.data.repository.EngagementDataRepository
 import com.raxdenstudios.platform.engagement.data.repository.EngagementDataRepositoryImpl
+import com.raxdenstudios.platform.engagement.data.tracker.EngagementTracker
+import com.raxdenstudios.platform.engagement.data.tracker.EngagementTrackerImpl
 import com.raxdenstudios.platform.engagement.domain.DefaultEngagementEligibility
 import com.raxdenstudios.platform.engagement.domain.DefaultShareContentProvider
 import com.raxdenstudios.platform.engagement.domain.EngagementUseCase
@@ -43,6 +45,7 @@ class EngagementDIModule : DIModule {
         factoryOf(::EngagementEntityDataMapperImpl) bind EngagementEntityDataMapper::class
         factoryOf(::EngagementDataLocalDataSourceImpl) bind EngagementDataLocalDataSource::class
         factoryOf(::EngagementDataRepositoryImpl) bind EngagementDataRepository::class
+        factoryOf(::EngagementTrackerImpl) bind EngagementTracker::class
         factoryOf(::ObserveEngagementDataUseCaseImpl) bind ObserveEngagementDataUseCase::class
         factory<RateAppUseCase> {
             RateAppUseCaseImpl(
@@ -69,6 +72,7 @@ class EngagementDIModule : DIModule {
                 shareAppUseCase = get(),
                 engagementDataRepository = get(),
                 engagementEligibility = getOrNull() ?: DefaultEngagementEligibility(),
+                engagementTracker = get(),
                 engagementPolicy = get(),
                 firstInstallTimeMillis = context::firstInstallTimeMillis,
             )

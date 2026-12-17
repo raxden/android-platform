@@ -1,13 +1,15 @@
 package com.raxdenstudios.platform.engagement.domain
 
 import com.raxdenstudios.commons.core.Answer
-import com.raxdenstudios.commons.core.ext.getValueOrNull
+import com.raxdenstudios.commons.core.ext.onSuccess
 import com.raxdenstudios.commons.core.ext.then
 import com.raxdenstudios.commons.coroutines.ext.coFlatMap
 import com.raxdenstudios.platform.core.domain.SuspendUseCase
 import com.raxdenstudios.platform.core.domain.model.Failure
 import com.raxdenstudios.platform.device.inapp.InAppShareResult
+import com.raxdenstudios.platform.device.inapp.isNoResumedActivity
 import com.raxdenstudios.platform.engagement.data.repository.EngagementDataRepository
+import com.raxdenstudios.platform.engagement.data.tracker.EngagementTracker
 import com.raxdenstudios.platform.engagement.domain.model.EngagementData
 import com.raxdenstudios.platform.engagement.domain.model.EngagementPolicy
 import com.raxdenstudios.platform.engagement.domain.model.ShareState
@@ -52,6 +54,12 @@ import kotlin.time.Duration
  *
  * A concurrent call made while a flow is in progress is counted and succeeds with
  * [EngagementResult.None] without being queued (it may still mark a pending prompt).
+ *
+ * When the share prompt is kept pending because the app had no resumed activity (typically a
+ * trigger fired with the app in the background), the call logs `engagement_share_deferred` with
+ * its [Params.origin]. `InAppShare` does not report that case as `in_app_share_failed`, so the
+ * deferral is not counted as a share failure. Other reasons the prompt could not be shown are not
+ * reported here.
  */
 interface EngagementUseCase : SuspendUseCase<EngagementUseCase.Params, EngagementResult> {
 
@@ -66,6 +74,7 @@ internal class EngagementUseCaseImpl(
     private val shareAppUseCase: ShareAppUseCase,
     private val engagementDataRepository: EngagementDataRepository,
     private val engagementEligibility: EngagementEligibility,
+    private val engagementTracker: EngagementTracker,
     engagementPolicy: EngagementPolicy,
     firstInstallTimeMillis: () -> Long,
     private val currentTimeMillis: () -> Long = System::currentTimeMillis,
@@ -114,9 +123,9 @@ internal class EngagementUseCaseImpl(
         !engagementData.isEligible(origin) -> Answer.Success(EngagementResult.None)
 
         promptPolicy.canPromptReview(engagementData) ->
-            rateOrShare(engagementData, isMilestone = engagementData.isMilestone(origin))
+            rateOrShare(engagementData, origin, isMilestone = engagementData.isMilestone(origin))
 
-        promptPolicy.canPromptShare(engagementData) -> share(isMilestone = engagementData.isMilestone(origin))
+        promptPolicy.canPromptShare(engagementData) -> share(origin, isMilestone = engagementData.isMilestone(origin))
 
         // A pending prompt that no policy allows any more is dropped rather than kept until it expires.
         promptPolicy.hasPendingPrompt(engagementData) -> clearPending()
@@ -154,11 +163,12 @@ internal class EngagementUseCaseImpl(
      */
     private suspend fun rateOrShare(
         engagementData: EngagementData,
+        origin: String,
         isMilestone: Boolean,
     ): Answer<EngagementResult, Failure> = rateAppUseCase(RateAppUseCase.Params).coFlatMap { reviewUnavailable ->
         when {
             !reviewUnavailable -> Answer.Success(EngagementResult.ReviewLaunched)
-            promptPolicy.canPromptShare(engagementData) -> share(isMilestone).then { it.orReviewUnavailable() }
+            promptPolicy.canPromptShare(engagementData) -> share(origin, isMilestone).then { it.orReviewUnavailable() }
             else -> markPending(EngagementResult.ReviewUnavailable, isMilestone)
         }
     }
@@ -169,24 +179,38 @@ internal class EngagementUseCaseImpl(
     }
 
     private suspend fun share(
+        origin: String,
         isMilestone: Boolean,
     ): Answer<EngagementResult, Failure> =
-        when (shareAppUseCase(ShareAppUseCase.Params(withPrompt = true)).getValueOrNull()) {
-            is InAppShareResult.TargetChosen -> recordSharePrompt(EngagementResult.ShareChosen) { now ->
-                copy(sharedAt = now)
-            }
+        when (val shared = shareAppUseCase(ShareAppUseCase.Params(withPrompt = true))) {
+            is Answer.Success -> when (shared.value) {
+                is InAppShareResult.TargetChosen -> recordSharePrompt(EngagementResult.ShareChosen) { now ->
+                    copy(sharedAt = now)
+                }
 
-            // "Not now", or accepted and then the sheet closed without a target: both count towards
-            // the declines cap and wait for the cooldown.
-            InAppShareResult.Declined,
-            InAppShareResult.Dismissed,
-            -> recordSharePrompt(EngagementResult.ShareNotChosen) {
-                copy(declines = declines + 1)
+                // "Not now", or accepted and then the sheet closed without a target: both count
+                // towards the declines cap and wait for the cooldown.
+                InAppShareResult.Declined,
+                InAppShareResult.Dismissed,
+                -> recordSharePrompt(EngagementResult.ShareNotChosen) {
+                    copy(declines = declines + 1)
+                }
             }
 
             // The prompt could not be shown: kept pending for the next call.
-            null -> markPending(EngagementResult.ShareNotChosen, isMilestone)
+            is Answer.Failure -> keepSharePending(shared.value, origin, isMilestone)
         }
+
+    /**
+     * Marks the pending prompt after the share prompt could not be shown and, once it is stored,
+     * reports the deferral when the cause was [failure] having no resumed activity.
+     */
+    private suspend fun keepSharePending(
+        failure: Failure,
+        origin: String,
+        isMilestone: Boolean,
+    ): Answer<EngagementResult, Failure> = markPending(EngagementResult.ShareNotChosen, isMilestone)
+        .onSuccess { if (failure.isNoResumedActivity()) engagementTracker.shareDeferred(origin) }
 
     /** Records the shown prompt ([update] receives the current time) and clears the pending prompt. */
     private suspend fun recordSharePrompt(

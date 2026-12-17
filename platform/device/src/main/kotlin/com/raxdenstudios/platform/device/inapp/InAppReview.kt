@@ -113,7 +113,7 @@ internal class DebugInAppReview(
 
     override suspend fun launch(): Answer<Unit, Failure> {
         val activity = activityHolder.resumedActivity()
-            ?: return Answer.Failure(Failure.ResourceNotFound(NO_RESUMED_ACTIVITY))
+            ?: return Answer.Failure(noResumedActivityFailure)
         return coRunCatching {
             Timber.d("Debug mode: Opening Play Store directly")
             activity.startActivity(intentFactory.build(IntentType.PlayStore))
@@ -170,7 +170,7 @@ internal class ReleaseInAppReview(
 
     private fun noActivityFailure(): Answer<Unit, Failure> {
         tracker.failed(InAppReviewTracker.Reason.NO_ACTIVITY)
-        return Answer.Failure(Failure.ResourceNotFound(NO_RESUMED_ACTIVITY))
+        return Answer.Failure(noResumedActivityFailure)
     }
 
     private suspend fun launch(
