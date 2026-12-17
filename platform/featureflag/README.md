@@ -213,11 +213,11 @@ Read once per screen and keep the result. The first fetch can end after the 2 se
 2. Open Remote Config and create a String parameter with the experiment `key`. Set its default value to **Use in-app default**. Then users out of the test get no remote value, so they are `NotAssigned`. With a text like `control` as the default value, they would look like a group.
 3. Open A/B Testing and create a Remote Config experiment.
 4. Targeting: choose the app and the first version that has the experiment. To check a group on a test device, use its Firebase installation ID.
-5. Exposure: choose the percentage of users.
+5. Exposure: choose the percentage of users. The console starts with a low value (5 %), so check it.
 6. Activation event: choose the app's exposure event, so only users who saw the test count in the results. It cannot also be the goal.
 7. Goals: choose the metric to improve.
 8. Variants: choose the parameter and give one `value` to each group. **Baseline** starts as *(no change)*: change it to the control text (for example `control`). If you leave *(no change)*, its users get no remote value, so they are `NotAssigned` and the test has no control group.
-9. Start the experiment.
+9. Save, then select **Publish changes** to start the experiment. *Save* alone keeps it only in that browser tab.
 
 ### Stop it or roll out the winner
 
