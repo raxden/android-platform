@@ -1,0 +1,6 @@
+<?xml version="1.0" encoding="utf-8"?>
+<resources>
+    <string name="whatsnew_title">What\'s new</string>
+    <string name="whatsnew_subtitle">Version %1$s</string>
+    <string name="whatsnew_close">Got it</string>
+</resources>
