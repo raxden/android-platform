@@ -40,5 +40,6 @@ dependencies {
         api(projects.platform.games)
         api(projects.platform.network)
         api(projects.platform.notification)
+        api(projects.platform.whatsnew)
     }
 }

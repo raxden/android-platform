@@ -380,6 +380,7 @@ platform-notification = { module = "com.raxdenstudios:platform-notification" }
 platform-games = { module = "com.raxdenstudios:platform-games" }
 platform-consent = { module = "com.raxdenstudios:platform-consent" }
 platform-auth = { module = "com.raxdenstudios:platform-auth" }
+platform-whatsnew = { module = "com.raxdenstudios:platform-whatsnew" }
 
 # -------------------------------------------------------------------
 # RaxdenStudios - Android component libs

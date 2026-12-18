@@ -1,0 +1,9 @@
+<?xml version="1.0" encoding="utf-8"?>
+<resources>
+    <!-- Title of the bottom sheet that shows the news of the app version just installed. -->
+    <string name="whatsnew_title">What\'s new</string>
+    <!-- Subtitle of the what's new sheet. %1$s is the app version as major.minor, for example 1.16. -->
+    <string name="whatsnew_subtitle">Version %1$s</string>
+    <!-- Button that closes the what's new sheet. -->
+    <string name="whatsnew_close">Got it</string>
+</resources>

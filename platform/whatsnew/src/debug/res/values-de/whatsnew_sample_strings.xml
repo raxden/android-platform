@@ -1,0 +1,12 @@
+<?xml version="1.0" encoding="utf-8"?>
+<!-- Long German sample news, to check that the sheet still fits. Debug only. -->
+<resources>
+    <string name="whatsnew_sample_alarm_title">Radiowecker mit Lieblingssender</string>
+    <string name="whatsnew_sample_alarm_body">Wachen Sie jeden Morgen mit Ihrem Lieblingssender auf, täglich oder nur an Wochentagen.</string>
+    <string name="whatsnew_sample_podcasts_title">Podcastempfehlungen aus Ihrem Land</string>
+    <string name="whatsnew_sample_podcasts_body">Podcasts aus Ihrem Land erscheinen jetzt zuerst, ohne dass die übrigen verschwinden.</string>
+    <string name="whatsnew_sample_favourites_title">Lieblingssender oben anheften</string>
+    <string name="whatsnew_sample_favourites_body">Behalten Sie Ihre Lieblingssender in der Senderliste immer ganz oben im Blick.</string>
+    <string name="whatsnew_sample_faster_title">Deutlich schnellerer Anwendungsstart</string>
+    <string name="whatsnew_sample_faster_body">Die Anwendung startet jetzt ungefähr doppelt so schnell wie in der vorherigen Version.</string>
+</resources>

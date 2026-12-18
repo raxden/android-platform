@@ -1,0 +1,12 @@
+<?xml version="1.0" encoding="utf-8"?>
+<!-- Sample news of the what's new previews and screenshot tests. Debug only, never translated. -->
+<resources xmlns:tools="http://schemas.android.com/tools" tools:ignore="MissingTranslation">
+    <string name="whatsnew_sample_alarm_title">Radio alarm</string>
+    <string name="whatsnew_sample_alarm_body">Wake up to your favourite station.</string>
+    <string name="whatsnew_sample_podcasts_title">Podcasts from your country</string>
+    <string name="whatsnew_sample_podcasts_body">Local podcasts now come first.</string>
+    <string name="whatsnew_sample_favourites_title">Pin your favourites</string>
+    <string name="whatsnew_sample_favourites_body">Keep the stations you love at the top.</string>
+    <string name="whatsnew_sample_faster_title">Faster start</string>
+    <string name="whatsnew_sample_faster_body">The app opens in half the time.</string>
+</resources>

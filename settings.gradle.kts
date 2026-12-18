@@ -86,5 +86,6 @@ include(":platform:games")
 include(":platform:network")
 include(":platform:notification")
 include(":platform:ui")
+include(":platform:whatsnew")
 
 enableFeaturePreview("TYPESAFE_PROJECT_ACCESSORS")

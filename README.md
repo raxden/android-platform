@@ -25,6 +25,7 @@ Requirements: min SDK 28, target SDK 36, Kotlin 2.3, Java 17.
 | [`platform-games`](platform/games/README.md) | Google Play Games Services v2: sign-in, achievements, leaderboards and their screens. |
 | [`platform-network`](platform/network/README.md) | OkHttp and Retrofit setup, Chucker, and `NetworkError` to `Failure` mapping. |
 | [`platform-notification`](platform/notification/README.md) | Notification permission and FCM topics per UTC offset. |
+| [`platform-whatsnew`](platform/whatsnew/README.md) | Shows the news of the installed version once, in a bottom sheet, after an app update. |
 
 ## Add the libraries to an app
 
