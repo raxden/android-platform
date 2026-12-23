@@ -25,7 +25,9 @@ import com.raxdenstudios.platform.core.di.DIModule
  *             topic = "radio_news",
  *             notificationId = 7_304,
  *             smallIcon = R.drawable.ic_notification,
- *             channel = announcementsChannel(context),
+ *             channelId = "radio_announcements",
+ *             channelName = R.string.announcements_channel_name,
+ *             channelDescription = R.string.announcements_channel_description,
  *         ),
  *     ),
  * )
@@ -49,7 +51,7 @@ import com.raxdenstudios.platform.core.di.DIModule
  * The app's `FCMNotificationMapper` hands every `type: "announcement"` message to `AnnouncementMessageHandler.handle`
  * and returns its result (`null`).
  *
- * @param config The topic, notification id, icon and channel of the app.
+ * @param config The topic, notification id, icon and channel (id, name, description, importance) of the app.
  */
 class AnnouncementDILibrary(
     private val config: AnnouncementConfig,

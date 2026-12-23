@@ -52,6 +52,7 @@ internal class AnnouncementMessageHandlerImplTest {
     private val appVersionCodeProvider: AppVersionCodeProvider = mockk()
     private val tracker: AnnouncementTracker = mockk(relaxed = true)
     private val channel: NotificationChannel = mockk()
+    private val channelFactory: AnnouncementChannelFactory = mockk()
     private val pendingIntent: PendingIntent = mockk()
     private val remoteMessage: RemoteMessage = mockk()
 
@@ -59,7 +60,9 @@ internal class AnnouncementMessageHandlerImplTest {
         topic = "news",
         notificationId = 7_304,
         smallIcon = 99,
-        channel = channel,
+        channelId = "announcements",
+        channelName = 1,
+        channelDescription = 2,
     )
     private val zone = ZoneId.of("Europe/Madrid")
     private val now = LocalDateTime.of(2027, 1, 15, 12, 30)
@@ -81,6 +84,7 @@ internal class AnnouncementMessageHandlerImplTest {
         every { deviceLanguageProvider.languageTags() } returns listOf("es-ES", "en-GB")
         every { appVersionCodeProvider.versionCode() } returns 1L
         every { destinationResolver.contentIntent(any(), any(), any(), any()) } returns pendingIntent
+        every { channelFactory.create() } returns channel
         handler = createHandler()
     }
 
@@ -94,6 +98,7 @@ internal class AnnouncementMessageHandlerImplTest {
         markAnnouncementShownUseCase = markAnnouncementShownUseCase,
         sendNotificationUseCase = sendNotificationUseCase,
         destinationResolver = destinationResolver,
+        channelFactory = channelFactory,
         deviceLanguageProvider = deviceLanguageProvider,
         appVersionCodeProvider = appVersionCodeProvider,
         tracker = tracker,
@@ -370,6 +375,7 @@ internal class AnnouncementMessageHandlerImplTest {
             markAnnouncementShownUseCase = markAnnouncementShownUseCase,
             sendNotificationUseCase = sendNotificationUseCase,
             destinationResolver = destinationResolver,
+            channelFactory = channelFactory,
             deviceLanguageProvider = deviceLanguageProvider,
             appVersionCodeProvider = appVersionCodeProvider,
             tracker = tracker,

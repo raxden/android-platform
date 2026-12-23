@@ -47,7 +47,9 @@ override fun provideLibs(): List<DILibrary> = listOf(
             topic = "radio_news",
             notificationId = 7_304,
             smallIcon = R.drawable.ic_notification,
-            channel = announcementsChannel(context),
+            channelId = "radio_announcements",
+            channelName = R.string.announcements_channel_name,
+            channelDescription = R.string.announcements_channel_description,
         ),
     ),
     // ...
@@ -68,7 +70,7 @@ Steps 3 to 5 with code: [App integration](docs/app-integration.md).
 | Type | Use |
 |---|---|
 | `AnnouncementDILibrary(config)` | Loads the module |
-| `AnnouncementConfig` | Topic, legacy topics, notification id, small icon and channel of the app |
+| `AnnouncementConfig` | Topic, legacy topics, notification id, small icon and channel (id, name and description string resources, importance) of the app |
 | `AnnouncementMessageHandler` | `handle(RemoteMessage)` for the FCM mapper; `handlePayload(json, origin)` for debug receivers |
 | `AnnouncementPayloadParser` | Reads and checks a payload (`parse(JSONObject)`) |
 | `AnnouncementDestinationResolver` | App port: `destination` + `target_id` → the tap `PendingIntent` |

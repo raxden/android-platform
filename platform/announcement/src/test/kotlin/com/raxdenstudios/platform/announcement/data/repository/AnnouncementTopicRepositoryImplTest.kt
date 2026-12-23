@@ -1,6 +1,5 @@
 package com.raxdenstudios.platform.announcement.data.repository
 
-import android.app.NotificationChannel
 import com.raxdenstudios.commons.core.Answer
 import com.raxdenstudios.platform.announcement.AnnouncementConfig
 import com.raxdenstudios.platform.announcement.data.datasource.AnnouncementTopicRemoteDataSource
@@ -16,13 +15,14 @@ import org.junit.Test
 internal class AnnouncementTopicRepositoryImplTest {
 
     private val remoteDataSource: AnnouncementTopicRemoteDataSource = mockk()
-    private val channel: NotificationChannel = mockk()
     private val config = AnnouncementConfig(
         topic = "news_v2",
         legacyTopics = listOf("news"),
         notificationId = 7_304,
         smallIcon = 1,
-        channel = channel,
+        channelId = "announcements",
+        channelName = 1,
+        channelDescription = 2,
     )
 
     private lateinit var repository: AnnouncementTopicRepositoryImpl

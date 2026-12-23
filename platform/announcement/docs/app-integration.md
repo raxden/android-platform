@@ -46,6 +46,7 @@ anything unknown: the payload is untrusted.
 ```kotlin
 internal class AppAnnouncementDestinationResolver(
     private val context: Context,
+    private val launcherActivityClass: Class<out Activity>, // your launcher activity
 ) : AnnouncementDestinationResolver {
 
     override fun contentIntent(
@@ -54,7 +55,7 @@ internal class AppAnnouncementDestinationResolver(
         campaignId: AnnouncementId,
         requestCode: Int,
     ): PendingIntent {
-        val intent = Intent(context, MainActivity::class.java)
+        val intent = Intent(context, launcherActivityClass)
             .addFlags(Intent.FLAG_ACTIVITY_CLEAR_TOP or Intent.FLAG_ACTIVITY_SINGLE_TOP)
             .putExtra("announcement_destination", destination)
             .putExtra("announcement_target_id", targetId?.value)
@@ -69,7 +70,7 @@ internal class AppAnnouncementDestinationResolver(
 }
 ```
 
-The activity reads the extras again as untrusted data (it is exported): it checks the destination against its own
+Your launcher activity reads the extras again as untrusted data (it is exported): it checks the destination against its own
 list and the ids with `AnnouncementId.of` / `AnnouncementTargetId.of`.
 
 **`AnnouncementUserToggle` (required).** The "News and updates" switch of the app's settings, on by default.
@@ -83,7 +84,9 @@ platform-featureflag's `IsFeatureFlagEnabledUseCase` with the app's flag (defaul
 ```kotlin
 module {
     factoryOf(::AppFCMNotificationMapper) bind FCMNotificationMapper::class
-    factoryOf(::AppAnnouncementDestinationResolver) bind AnnouncementDestinationResolver::class
+    factory<AnnouncementDestinationResolver> {
+        AppAnnouncementDestinationResolver(androidContext(), launcherActivityClass = LandingActivity::class.java)
+    }
     factoryOf(::AppAnnouncementUserToggle) bind AnnouncementUserToggle::class
     factoryOf(::RemoteConfigAnnouncementsEnabledProvider) bind AnnouncementsEnabledProvider::class
 }
@@ -107,9 +110,24 @@ Enable the initializer inside the androidx.startup provider of the app manifest:
 
 ## 4. The notification channel
 
-`AnnouncementConfig.channel` is an `android.app.NotificationChannel` with a translated name and description, for
-example "News and updates". Its importance is usually `IMPORTANCE_DEFAULT`. platform-device creates it the first
-time an announcement is posted.
+The app gives the channel as plain values in `AnnouncementConfig`, because `provideLibs()` has no `Context`:
+
+```kotlin
+AnnouncementConfig(
+    topic = "radio_news",
+    notificationId = 7_304,
+    smallIcon = R.drawable.ic_notification,
+    channelId = "radio_announcements",
+    channelName = R.string.announcements_channel_name, // for example "News and updates"
+    channelDescription = R.string.announcements_channel_description,
+    channelImportance = NotificationManager.IMPORTANCE_DEFAULT, // the default, can be left out
+)
+```
+
+- The module builds the `NotificationChannel` each time it posts an announcement, reading the name and description
+  from the app resources. So they follow the current app language. Add both strings in every language the app ships.
+- platform-device creates the channel the first time an announcement is posted. After that Android keeps the
+  importance the user chose; a new `channelImportance` has no effect on devices that already have the channel.
 
 ## 5. Debug receiver (debug builds only)
 
