@@ -79,6 +79,7 @@ internal class AnnouncementMessageHandlerImpl(
     private val markAnnouncementShownUseCase: MarkAnnouncementShownUseCase,
     private val sendNotificationUseCase: SendNotificationUseCase,
     private val destinationResolver: AnnouncementDestinationResolver,
+    private val channelFactory: AnnouncementChannelFactory,
     private val deviceLanguageProvider: DeviceLanguageProvider,
     private val appVersionCodeProvider: AppVersionCodeProvider,
     private val tracker: AnnouncementTracker,
@@ -242,7 +243,7 @@ internal class AnnouncementMessageHandlerImpl(
         bigText = text.body,
         priority = NotificationCompat.PRIORITY_DEFAULT,
         autoCancel = true,
-        channel = config.channel,
+        channel = channelFactory.create(),
         contentIntent = destinationResolver.contentIntent(
             destination = message.destination,
             targetId = message.targetId,

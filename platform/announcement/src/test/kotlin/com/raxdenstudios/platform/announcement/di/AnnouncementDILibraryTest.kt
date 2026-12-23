@@ -1,6 +1,5 @@
 package com.raxdenstudios.platform.announcement.di
 
-import android.app.NotificationChannel
 import com.google.common.truth.Truth.assertThat
 import com.google.firebase.analytics.FirebaseAnalytics
 import com.raxdenstudios.commons.coroutines.DispatcherProvider
@@ -49,7 +48,9 @@ internal class AnnouncementDILibraryTest {
         topic = "news",
         notificationId = 7_304,
         smallIcon = 1,
-        channel = mockk<NotificationChannel>(),
+        channelId = "announcements",
+        channelName = 1,
+        channelDescription = 2,
     )
 
     private fun otherLibraries(): Module = module {
