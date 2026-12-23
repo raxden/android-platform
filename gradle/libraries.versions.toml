@@ -381,6 +381,7 @@ platform-games = { module = "com.raxdenstudios:platform-games" }
 platform-consent = { module = "com.raxdenstudios:platform-consent" }
 platform-auth = { module = "com.raxdenstudios:platform-auth" }
 platform-whatsnew = { module = "com.raxdenstudios:platform-whatsnew" }
+platform-announcement = { module = "com.raxdenstudios:platform-announcement" }
 
 # -------------------------------------------------------------------
 # RaxdenStudios - Android component libs

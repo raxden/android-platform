@@ -15,6 +15,7 @@ Requirements: min SDK 28, target SDK 36, Kotlin 2.3, Java 17.
 | Artifact | What it does |
 |---|---|
 | `platform-bom` | Bill of Materials. Keeps all module versions compatible. |
+| [`platform-announcement`](platform/announcement/README.md) | Free-text push announcements (to everyone or to one device): checks, daily limit and posting. |
 | [`platform-auth`](platform/auth/README.md) | Optional user account: Sign in with Google (Credential Manager) on Firebase Auth, ID tokens, sign-out and account deletion. |
 | [`platform-consent`](platform/consent/README.md) | Asks for the data consent where the law needs it, and turns Firebase Analytics and Crashlytics on or off. |
 | [`platform-core`](platform/core/README.md) | Dependency injection setup, startup of Koin, `Failure`, use case interfaces. |
