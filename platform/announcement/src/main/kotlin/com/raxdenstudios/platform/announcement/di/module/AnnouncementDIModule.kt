@@ -20,6 +20,8 @@ import com.raxdenstudios.platform.announcement.domain.MarkAnnouncementShownUseCa
 import com.raxdenstudios.platform.announcement.domain.MarkAnnouncementShownUseCaseImpl
 import com.raxdenstudios.platform.announcement.domain.SyncAnnouncementTopicUseCase
 import com.raxdenstudios.platform.announcement.domain.SyncAnnouncementTopicUseCaseImpl
+import com.raxdenstudios.platform.announcement.service.AnnouncementChannelFactory
+import com.raxdenstudios.platform.announcement.service.AnnouncementChannelFactoryImpl
 import com.raxdenstudios.platform.announcement.service.AnnouncementMessageHandler
 import com.raxdenstudios.platform.announcement.service.AnnouncementMessageHandlerImpl
 import com.raxdenstudios.platform.announcement.service.AnnouncementPayloadParser
@@ -79,6 +81,7 @@ internal class AnnouncementDIModule(
         factoryOf(::AnnouncementTrackerImpl) bind AnnouncementTracker::class
         factory<DeviceLanguageProvider> { DeviceLanguageProviderImpl(androidContext()) }
         factory<AppVersionCodeProvider> { AppVersionCodeProviderImpl(androidContext()) }
+        factory<AnnouncementChannelFactory> { AnnouncementChannelFactoryImpl(androidContext(), config) }
         factory<DecideAnnouncementUseCase> {
             DecideAnnouncementUseCaseImpl(
                 areNotificationsEnabledUseCase = get(),
@@ -96,6 +99,7 @@ internal class AnnouncementDIModule(
                 markAnnouncementShownUseCase = get(),
                 sendNotificationUseCase = get(),
                 destinationResolver = get(),
+                channelFactory = get(),
                 deviceLanguageProvider = get(),
                 appVersionCodeProvider = get(),
                 tracker = get(),
