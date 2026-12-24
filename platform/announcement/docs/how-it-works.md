@@ -7,7 +7,8 @@
 1. FCM wakes the app. platform-device's `FCMMessagingService` calls the app's `FCMNotificationMapper`.
 2. The mapper sees `type: "announcement"` in `data.payload` and calls `AnnouncementMessageHandler.handle(message)`.
 3. The handler parses the payload (`AnnouncementPayloadParser`) and tracks `notification_message_received`.
-4. It finds the origin, `Broadcast` or `Direct` (`AnnouncementOrigin.of`, [below](#direct-messages)).
+4. It finds the origin, `Broadcast` or `Direct` (`AnnouncementOrigin.of`, [below](#direct-messages)). Only a payload
+   with `"direct": true` sent to a token can be `Direct`.
 5. It decides (`DecideAnnouncementUseCase`, rules in `AnnouncementRules`). The reads are bounded to 10 s.
 6. On "show", it posts the notification with platform-device's `SendNotificationUseCase`. Only when the post works
    is the announcement recorded as shown and `notification_shown` tracked.
@@ -63,26 +64,31 @@ The module's own `SharedPreferences` file, `platform_announcement`:
 
 ## Direct messages
 
-A message sent to one device token is a test. It skips rules 6, 7 and 8, and is not saved. Rules 1 to 5 and 9 still
+A message sent to one device token with `"direct": true` is a test. It skips rules 6, 7 and 8, and is not saved. Rules 1 to 5 and 9 still
 apply: a test with the user switch off shows nothing.
 
-`AnnouncementOrigin.of(from, message)` says `Direct` when **both** are true:
+`AnnouncementOrigin.of(from, message)` says `Direct` only when **all three** are true:
 
-- `RemoteMessage.from` is set and does not start with `/topics/`, **or** the payload has `direct: true`;
-- the message has no `audience`.
+- the payload has `direct: true` (the JSON boolean);
+- the message has no `audience`;
+- `RemoteMessage.from` does not start with `/topics/`.
 
-A message with an `audience` is always a broadcast, so a sender's mistake cannot bypass the limits on many devices.
+Everything else is a broadcast, also a token send without `direct`. That is the safe side: a test without the flag
+only follows the limits.
 
-Why two signals: FCM sets `from` to `/topics/<topic>` for a topic send, and to the sender id for a token send. The
-`direct` field is a backup that only the sender sets on token sends.
+**Senders must set `"direct": true` on every single-device send, and never on a send to many devices.**
 
-**Send to many devices only through a topic.** Any `from` that is not `/topics/...` counts as direct when the message
-has no `audience`, so it skips the limits on every device that gets it.
+Why `from` alone is not enough, proven on a Pixel 8 with FCM HTTP v1 sends on 2026-12-24:
 
-**Not proven yet:** what `from` holds for a **condition** send (`'a' in topics || 'b' in topics`), or for another send
-to many devices such as a Firebase console campaign, has not been checked on a device. If it is not `/topics/...`,
-such a send counts as direct. Until RadioSquare checks it on a device, send broadcasts to a single `topic`, never to
-a condition. This page will say which signal was proven.
+| Send | `from` on the device |
+|---|---|
+| `"topic": "radio_news"` | `/topics/radio_news` |
+| `"token": "<FCM token>"` | the sender id |
+| `"condition": "'radio_news' in topics"` | the sender id, the same as a token send |
+
+So a condition send looks like a token send. Before this fix a condition send without `direct` was treated as direct
+and skipped the daily limit. Now it is a broadcast. A message with an `audience`, or a `from` that is a topic, is
+always a broadcast, even with `direct: true`, so a sender's mistake cannot bypass the limits on many devices.
 
 ## Topic
 

@@ -205,12 +205,25 @@ internal class AnnouncementMessageHandlerImplTest {
     }
 
     @Test
-    fun `Given a message from a device When handled Then the origin is Direct and it is marked as direct`() {
+    fun `Given a token message without direct When handled Then the origin is Broadcast`() {
         every { remoteMessage.from } returns "123456789"
 
         handler.handle(remoteMessage)
 
-        coVerify(exactly = 1) { decideAnnouncementUseCase(decideParams(origin = AnnouncementOrigin.Direct)) }
+        coVerify(exactly = 1) { decideAnnouncementUseCase(decideParams(origin = AnnouncementOrigin.Broadcast)) }
+    }
+
+    @Test
+    fun `Given a token message with direct When handled Then the origin is Direct and it is marked as direct`() {
+        val directMessage = message.copy(isDirectRequested = true)
+        every { remoteMessage.from } returns "123456789"
+        every { parser.parse(any()) } returns directMessage
+
+        handler.handle(remoteMessage)
+
+        coVerify(exactly = 1) {
+            decideAnnouncementUseCase(decideParams(origin = AnnouncementOrigin.Direct).copy(message = directMessage))
+        }
         coVerify(exactly = 1) {
             markAnnouncementShownUseCase(
                 MarkAnnouncementShownUseCase.Params(message.id, LocalDate.of(2027, 1, 15), AnnouncementOrigin.Direct),
@@ -228,14 +241,14 @@ internal class AnnouncementMessageHandlerImplTest {
     }
 
     @Test
-    fun `Given a topic message that asks to be direct When handled Then the origin is Direct`() {
+    fun `Given a topic message that asks to be direct When handled Then the origin is Broadcast`() {
         every { parser.parse(any()) } returns message.copy(isDirectRequested = true)
 
         handler.handle(remoteMessage)
 
         coVerify(exactly = 1) {
             decideAnnouncementUseCase(
-                decideParams(origin = AnnouncementOrigin.Direct)
+                decideParams(origin = AnnouncementOrigin.Broadcast)
                     .copy(message = message.copy(isDirectRequested = true)),
             )
         }

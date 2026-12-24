@@ -8,8 +8,10 @@ Back to the [root README](../../README.md).
 It is meant for every app with push messages: RadioSquare and EuriborToday first, SquareBits later.
 
 - At most **one broadcast a day**, only from **09:00 to 20:59** local time, and never the same `id` twice.
-- A message sent to **one device** (a test) skips the hour, the daily limit and the id checks. It still needs the
-  notification permission, both switches, a matching audience and a text.
+- A message sent to **one device** with `"direct": true` in the payload (a test) skips the hour, the daily limit and
+  the id checks. It still needs the notification permission, both switches, a matching audience and a text. Without
+  `"direct": true`, a token send is a broadcast (proven on a device on 2026-12-24: FCM cannot tell a token send from
+  a condition send). Senders must set `"direct": true` on every single-device send.
 - The user switch, a remote switch, the audience (language, app version) and the text apply to every message.
 - The same analytics events as SquareBits: `notification_message_received`, `notification_shown`,
   `notification_skipped`.
