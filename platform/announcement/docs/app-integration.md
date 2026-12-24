@@ -157,7 +157,7 @@ adb shell am broadcast -a <app>.DEBUG_ANNOUNCEMENT -p <package> \
 
 ## 6. Test on a real device (release builds)
 
-A direct send needs the FCM token of the device. Debug builds log it (`FCMTokenInitializer`). For release builds, the
+A direct send needs the FCM token of the device and `"direct": true` in the payload. Debug builds log it (`FCMTokenInitializer`). For release builds, the
 app can offer a hidden way to copy it, for example five taps on the version number in its settings, using
 platform-device's `GetFCMTokenUseCase`. The token is personal data: copy it only on the user's own action, never send
 it anywhere.
@@ -169,4 +169,5 @@ it anywhere.
 - [ ] `AnnouncementDestinationResolver` and `AnnouncementUserToggle` bound.
 - [ ] `AnnouncementTopicInitializer` in the manifest.
 - [ ] Remote switch bound if the app has one.
-- [ ] Sender sends broadcasts to `topic` and tests to `token` with `"direct": true`.
+- [ ] Sender sends broadcasts to `topic` and tests to `token` with `"direct": true`. A token send without it is a
+  broadcast (proven on a device on 2026-12-24); a condition send must never carry it.

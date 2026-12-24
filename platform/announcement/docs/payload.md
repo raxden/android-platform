@@ -20,6 +20,8 @@ A **data-only** message (no `notification` block). The payload is a JSON **strin
 ```
 
 To test on one device, use `"token": "<FCM token>"` instead of `"topic"`, and add `"direct": true` to the payload.
+Without it the test is a broadcast: it follows the window, the daily limit and the id check. The device cannot tell a
+token send from a condition send by `from` (proven on a device on 2026-12-24), so the flag is the only signal.
 
 A message with a `notification` block is shown by Android itself, without any of these rules. Do not use it for
 announcements.
@@ -35,7 +37,7 @@ announcements.
 | `titles` | object | Language tag → title. Cut to 80 characters with `…` |
 | `bodies` | object | Language tag → body. Cut to 240 characters with `…` |
 | `audience` | object | Optional. The devices it is for ([Audience](#audience)). Missing: every device |
-| `direct` | boolean | Optional. `true` only on sends to one token. Only the JSON boolean `true` counts (not the string `"true"`). Ignored when `audience` is set |
+| `direct` | boolean | Required on every send to one token, never on a send to many devices. Only the JSON boolean `true` counts (not the string `"true"`). Ignored when `audience` is set or when the message comes from a topic |
 
 Rules for `titles` and `bodies`:
 
