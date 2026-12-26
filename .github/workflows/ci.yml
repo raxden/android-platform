@@ -209,7 +209,7 @@ jobs:
 
       - name: Publish dry run
         if: ${{ steps.changed.outputs.hasModules == 'true' }}
-        uses: raxden/android-github-actions/publish_maven_r2@master
+        uses: raxden/android-github-actions/publish_maven_r2@feature/r2-parallel-upload
         with:
           modules: ${{ steps.modules.outputs.modulesWithBom }}
           dry-run: 'true'
