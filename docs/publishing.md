@@ -17,8 +17,7 @@ Back to the [root README](../README.md).
 | `ci.yml` | Pull request | Checkstyle, build, unit tests, and a dry run of the publication for changed modules and the BOM. |
 | `ci_publish.yml` | Push to `master`, manual | Makes one release: bumps versions, publishes, pushes the bump commits and the BOM tag. |
 | `ci_bump.yml` | Manual | Bumps module versions by hand. |
-| `ci_reports.yml` | Push to `master`, manual | Creates coverage reports and sends them to Codecov. |
-| `man_backfill_maven_r2.yml` | Manual | Copies old artifacts from Maven Central to R2. |
+| `ci_reports.yml` | Push to `master`, manual | Runs unit tests and creates coverage reports in one job, then sends them to Codecov. |
 
 The shared actions are used directly from `raxden/android-github-actions` at `@master`.
 Nothing is copied into this repository.
@@ -77,13 +76,6 @@ The `ci_publish.yml` workflow needs these GitHub settings:
 | Secret | `SSH_PRIVATE_KEY` | Deploy key to push the bump commits and the tag. |
 | Variable | `CI_GIT_USER_NAME`, `CI_GIT_USER_EMAIL` | Author of the bump commits. |
 | Variable and secret | `CI_CONVENTION_REPOSITORY`, `CI_CONVENTION_PAT` | Send `update-platform-bom` to `android-convention`. |
-
-## Backfill from Maven Central
-
-This is temporary. Run `man_backfill_maven_r2.yml` with `dry-run` on to see what would be copied.
-Run it again with `dry-run` off to copy the files.
-It checks each file against the Central `.sha1`, never overwrites, and creates the metadata again.
-Run it twice: the second run must upload 0 files.
 
 ## See also
 

@@ -123,7 +123,7 @@ Token for uploading code coverage reports to [Codecov](https://codecov.io).
 
 Obtain it from your Codecov dashboard after linking this repository.
 
-Used by `ci_reports.yml` via the `reports` action.
+Used by the `reports` job of `ci_reports.yml` (job "Unit Tests and reports"), via the `reports` action.
 
 ---
 
