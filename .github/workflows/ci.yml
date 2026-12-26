@@ -87,7 +87,10 @@ jobs:
       - uses: actions/checkout@v6
         with: { fetch-depth: 0 }
 
+      # Robolectric jars are only needed by the test leg. PR jobs only restore the cache (master jobs save it).
       - uses: raxden/android-github-actions/setup@master
+        with:
+          robolectric-cache: ${{ matrix.task == 'test' }}
 
       - name: Assemble ${{ env.BUILD_TYPE }}
         if: matrix.task == 'build'
@@ -105,21 +108,32 @@ jobs:
 
   status:
     name: Status
-    needs: [ verify ]
+    needs: [ verify, publishDryRun ]
     runs-on: ubuntu-latest
     if: always()
 
     steps:
       - name: Check dependencies status
         shell: bash
+        env:
+          VERIFY_RESULT: ${{ needs.verify.result }}
+          DRY_RUN_RESULT: ${{ needs.publishDryRun.result }}
         run: |
-          echo "Build and test status: ${{ needs.verify.result }}"
+          set -euo pipefail
+          echo "Build and test status: $VERIFY_RESULT"
+          echo "Publish dry run status: $DRY_RUN_RESULT"
 
-          if [[ "${{ needs.verify.result }}" != "success" ]]; then
+          if [[ "$VERIFY_RESULT" != "success" ]]; then
             echo "❌ One or more jobs failed"
             exit 1
           fi
-          
+
+          # The dry run is skipped on fork PRs and when no module changed
+          if [[ "$DRY_RUN_RESULT" != "success" && "$DRY_RUN_RESULT" != "skipped" ]]; then
+            echo "❌ Publish dry run failed"
+            exit 1
+          fi
+
           echo "✅ All jobs succeeded"
       
       - name: Final summary
