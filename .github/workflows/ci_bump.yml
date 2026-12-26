@@ -76,7 +76,6 @@ jobs:
         with:
           version: ${{ github.event.inputs.version }}
           modules: ${{ github.event.inputs.modules }}
-          git-create-tag: ${{ github.event.inputs.create-tag }}
           git-branch: ${{ github.ref_name }}
           git-user-name: ${{ vars.CI_GIT_USER_NAME }}
           git-user-email: ${{ vars.CI_GIT_USER_EMAIL }}
