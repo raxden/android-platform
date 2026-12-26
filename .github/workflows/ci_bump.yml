@@ -31,14 +31,10 @@ permissions:
   contents: read
 
 env:
-  # Increment this to invalidate the cache.
-  CACHE_VERSION: 1
   # Increase Gradle heap size to prevent OOM errors in large builds
   GRADLE_OPTS: >
     -Dorg.gradle.jvmargs=-Xmx4g
     -Dkotlin.daemon.jvm.options=-Xmx2g
-  # Enable debug for the `gradle-build-action` cache operations
-  GRADLE_BUILD_ACTION_CACHE_DEBUG_ENABLED: true
   # Retention days used for output files
   RETENTION_DAYS: 1
   # BOM module name (used for version bumping)
@@ -63,7 +59,7 @@ jobs:
     timeout-minutes: 10
 
     steps:
-      - uses: actions/checkout@v6
+      - uses: actions/checkout@v7
         with:
           fetch-depth: 0
           ssh-key: ${{ secrets.SSH_PRIVATE_KEY }}
@@ -87,7 +83,7 @@ jobs:
     timeout-minutes: 10
 
     steps:
-      - uses: actions/checkout@v6
+      - uses: actions/checkout@v7
         with:
           fetch-depth: 0
           ssh-key: ${{ secrets.SSH_PRIVATE_KEY }}
