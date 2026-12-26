@@ -39,19 +39,6 @@ jobs:
       - name: Print workflow information
         uses: raxden/android-github-actions/info@master
 
-  computeChangedModules:
-    name: Compute changed modules
-    runs-on: ubuntu-latest
-    timeout-minutes: 5
-
-    steps:
-      - uses: actions/checkout@v6
-        with: { fetch-depth: 0 }
-
-      - name: Compute changed modules
-        id: modules
-        uses: raxden/android-github-actions/compute_changed_modules@master
-
   checkstyle:
     name: Check code style
     runs-on: ubuntu-latest
@@ -69,77 +56,67 @@ jobs:
           retention-days: ${{ env.RETENTION_DAYS }}
 
   verify:
-    name: ${{ matrix.name }}
-    needs: [checkstyle]
+    name: Build and Unit Tests
     runs-on: ubuntu-latest
     timeout-minutes: 20
-    strategy:
-      # A failure cancels the sibling matrix jobs (replaces the old cancel steps)
-      fail-fast: true
-      matrix:
-        include:
-          - name: Build
-            task: build
-          - name: Run Unit Tests
-            task: test
 
     steps:
       - uses: actions/checkout@v6
         with: { fetch-depth: 0 }
 
-      # Robolectric jars are only needed by the test leg. PR jobs only restore the cache (master jobs save it).
+      # PR jobs only restore the Robolectric cache (master jobs save it)
       - uses: raxden/android-github-actions/setup@master
         with:
-          robolectric-cache: ${{ matrix.task == 'test' }}
+          robolectric-cache: 'true'
 
-      - name: Assemble ${{ env.BUILD_TYPE }}
-        if: matrix.task == 'build'
-        uses: raxden/android-github-actions/assemble@master
-        with:
-          build-type: ${{ env.BUILD_TYPE }}
-          retention-days: ${{ env.RETENTION_DAYS }}
-
-      - name: Execute unit tests
-        if: matrix.task == 'test'
+      # Libraries only: assemble and test in a single Gradle invocation so the
+      # modules are configured and compiled once. The unit_tests action appends
+      # `gradle-args` to `./gradlew test<BuildType>UnitTest`, so the extra
+      # assemble task rides along there (keeps its report upload and summary).
+      - name: Assemble and execute unit tests
         uses: raxden/android-github-actions/unit_tests@master
         with:
           build-type: ${{ env.BUILD_TYPE }}
+          gradle-args: assemble${{ env.BUILD_TYPE }} --configuration-cache
           retention-days: ${{ env.RETENTION_DAYS }}
 
   status:
     name: Status
-    needs: [ verify, publishDryRun ]
+    needs: [ info, checkstyle, verify, publishDryRun ]
     runs-on: ubuntu-latest
+    timeout-minutes: 5
     if: always()
+    permissions: {}
 
     steps:
       - name: Check dependencies status
         shell: bash
         env:
+          INFO_RESULT: ${{ needs.info.result }}
+          CHECKSTYLE_RESULT: ${{ needs.checkstyle.result }}
           VERIFY_RESULT: ${{ needs.verify.result }}
           DRY_RUN_RESULT: ${{ needs.publishDryRun.result }}
         run: |
           set -euo pipefail
-          echo "Build and test status: $VERIFY_RESULT"
-          echo "Publish dry run status: $DRY_RUN_RESULT"
+          echo "Info: $INFO_RESULT"
+          echo "Code style: $CHECKSTYLE_RESULT"
+          echo "Build and unit tests: $VERIFY_RESULT"
+          echo "Publish dry run: $DRY_RUN_RESULT"
 
-          if [[ "$VERIFY_RESULT" != "success" ]]; then
-            echo "❌ One or more jobs failed"
-            exit 1
-          fi
+          for result in "$INFO_RESULT" "$CHECKSTYLE_RESULT" "$VERIFY_RESULT"; do
+            if [[ "$result" != "success" ]]; then
+              echo "::error::One or more jobs did not succeed"
+              exit 1
+            fi
+          done
 
           # The dry run is skipped on fork PRs and when no module changed
           if [[ "$DRY_RUN_RESULT" != "success" && "$DRY_RUN_RESULT" != "skipped" ]]; then
-            echo "❌ Publish dry run failed"
+            echo "::error::Publish dry run did not succeed"
             exit 1
           fi
 
-          echo "✅ All jobs succeeded"
-      
-      - name: Final summary
-        shell: bash
-        run: |
-          echo "Workflow completed successfully"
+          echo "All jobs succeeded"
 
   # Dry run of the Maven R2 publication for the changed library modules + BOM. It simulates what the
   # release job will publish: versions are bumped locally (never pushed) from the PR title, then the staging
