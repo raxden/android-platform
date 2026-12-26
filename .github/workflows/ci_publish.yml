@@ -22,11 +22,6 @@ on:
         required: false
         default: ':bom'
 
-      build-type:
-        description: 'Build type (Debug or Release)'
-        required: false
-        default: 'Release'
-
       module-bump:
         description: 'Version bump for the library modules: auto (from the PR title: [Major] major, [Feature] minor, otherwise patch), none (publish the current version), patch, minor or major'
         type: choice
@@ -59,8 +54,6 @@ env:
   GRADLE_BUILD_ACTION_CACHE_DEBUG_ENABLED: true
   # Retention days used for output files
   RETENTION_DAYS: 1
-  # Build type
-  BUILD_TYPE: ${{ github.event.inputs.build-type || 'Release' }}
   # BOM module name (used for version bumping)
   BOM_MODULE: ${{ github.event.inputs.bom-module || ':bom' }}
 
@@ -150,48 +143,30 @@ jobs:
           retention-days: ${{ env.RETENTION_DAYS }}
 
   verify:
-    name: ${{ matrix.name }}
-    needs: [ checkstyle, computeChangedModules ]
+    name: Run Unit Tests
+    needs: [ computeChangedModules ]
     if: ${{ needs.computeChangedModules.outputs.hasModules == 'true' }}
     runs-on: ubuntu-latest
     timeout-minutes: 20
-    strategy:
-      # A failure cancels the sibling matrix jobs (replaces the old cancel steps)
-      fail-fast: true
-      matrix:
-        include:
-          - name: Build
-            task: build
-          - name: Run Unit Tests
-            task: test
 
     steps:
       - uses: actions/checkout@v6
         with: { fetch-depth: 0 }
 
       # Read-only: the cache is saved only by the Reports workflow (see ci_reports.yml).
-      # Robolectric jars are only needed by the test leg.
       - uses: raxden/android-github-actions/setup@master
         with:
           gradle-cache-read-only: 'true'
-          robolectric-cache: ${{ matrix.task == 'test' }}
-
-      - name: Assemble ${{ env.BUILD_TYPE }}
-        if: matrix.task == 'build'
-        uses: raxden/android-github-actions/assemble@master
-        with:
-          build-type: ${{ env.BUILD_TYPE }}
-          retention-days: ${{ env.RETENTION_DAYS }}
+          robolectric-cache: 'true'
 
       - name: Execute unit tests
-        if: matrix.task == 'test'
         uses: raxden/android-github-actions/unit_tests@master
         with:
           retention-days: ${{ env.RETENTION_DAYS }}
 
   release:
     name: Release libraries
-    needs: [ verify, computeChangedModules ]
+    needs: [ checkstyle, verify, computeChangedModules ]
     if: ${{ needs.computeChangedModules.outputs.hasModules == 'true' }}
     runs-on: ubuntu-latest
     timeout-minutes: 90

@@ -31,7 +31,7 @@ Switch back to `@master` before you merge.
 A release happens for each merge to `master` that changes library modules.
 Modules and the BOM are released together.
 
-1. Checkstyle, build and unit tests run on the changed modules.
+1. Checkstyle and unit tests run at the same time on the changed modules. The release job waits for both.
 2. The `release` job bumps the changed modules and the BOM. The bump type comes from the PR title:
    - `[Major]` makes a major bump.
    - `[Feature]` makes a minor bump.
@@ -53,7 +53,6 @@ Open *Run workflow* on `ci_publish.yml`. These are the inputs:
 | `module-bump` | `auto` (from the PR title), `none` (publish the current version), `patch`, `minor` or `major`. |
 | `bom-bump` | Same values, for the BOM. |
 | `bom-module` | BOM module path. The default is `:bom`. |
-| `build-type` | `Release` (default) or `Debug`. |
 
 Example: `modules=[":platform:featureflag"]`, `module-bump=none`, `bom-bump=minor`.
 This publishes that module at its current version (if R2 does not have it yet) and a new minor BOM.
