@@ -1,9 +1,11 @@
 package com.raxdenstudios.platform.engagement.domain
 
 import com.raxdenstudios.commons.core.Answer
+import com.raxdenstudios.commons.core.ext.getValueOrDefault
 import com.raxdenstudios.commons.core.ext.onSuccess
 import com.raxdenstudios.commons.core.ext.then
 import com.raxdenstudios.commons.coroutines.ext.coFlatMap
+import com.raxdenstudios.commons.coroutines.ext.coRunCatching
 import com.raxdenstudios.platform.core.domain.SuspendUseCase
 import com.raxdenstudios.platform.core.domain.model.Failure
 import com.raxdenstudios.platform.device.inapp.InAppShareResult
@@ -29,7 +31,7 @@ import kotlin.time.Duration
  *
  * When the review is allowed but cannot be launched, the share prompt is tried in the same call.
  *
- * Every limit comes from [EngagementPolicy] (defaults in brackets):
+ * Every limit comes from [EngagementPolicy], read on each call from [EngagementPolicyProvider] (defaults in brackets):
  * - Install age: nothing is shown until [EngagementPolicy.minInstallAge] (3 days) has passed
  *   since the app was first installed; milestones reached earlier are counted but neither shown
  *   nor kept pending.
@@ -75,26 +77,33 @@ internal class EngagementUseCaseImpl(
     private val engagementDataRepository: EngagementDataRepository,
     private val engagementEligibility: EngagementEligibility,
     private val engagementTracker: EngagementTracker,
-    engagementPolicy: EngagementPolicy,
-    firstInstallTimeMillis: () -> Long,
+    private val engagementPolicyProvider: EngagementPolicyProvider,
+    private val firstInstallTimeMillis: () -> Long,
     private val currentTimeMillis: () -> Long = System::currentTimeMillis,
 ) : EngagementUseCase {
 
     private val mutex = Mutex()
-    private val promptPolicy = PromptPolicy(engagementPolicy, firstInstallTimeMillis, currentTimeMillis)
 
     override suspend fun invoke(
         params: EngagementUseCase.Params,
-    ): Answer<EngagementResult, Failure> =
-        track(params.origin).coFlatMap { engagementData -> engageExclusively(engagementData, params.origin) }
+    ): Answer<EngagementResult, Failure> {
+        val promptPolicy = PromptPolicy(
+            engagementPolicy = engagementPolicyProvider.policyOrDefault(),
+            firstInstallTimeMillis = firstInstallTimeMillis,
+            currentTimeMillis = currentTimeMillis,
+        )
+        return track(params.origin, promptPolicy)
+            .coFlatMap { engagementData -> engageExclusively(engagementData, params.origin, promptPolicy) }
+    }
 
     private suspend fun engageExclusively(
         engagementData: EngagementData,
         origin: String,
+        promptPolicy: PromptPolicy,
     ): Answer<EngagementResult, Failure> {
-        if (!mutex.tryLock()) return deferIfEligible(engagementData, origin)
+        if (!mutex.tryLock()) return deferIfEligible(engagementData, origin, promptPolicy)
         return try {
-            engage(engagementData, origin)
+            engage(engagementData, origin, promptPolicy)
         } finally {
             mutex.unlock()
         }
@@ -107,23 +116,26 @@ internal class EngagementUseCaseImpl(
     private suspend fun deferIfEligible(
         engagementData: EngagementData,
         origin: String,
+        promptPolicy: PromptPolicy,
     ): Answer<EngagementResult, Failure> = when {
-        engagementData.shouldDefer(origin) -> markPending(EngagementResult.None, isMilestone = true)
+        engagementData.shouldDefer(origin, promptPolicy) -> markPending(EngagementResult.None, isMilestone = true)
         else -> Answer.Success(EngagementResult.None)
     }
 
     private fun EngagementData.shouldDefer(
         origin: String,
+        promptPolicy: PromptPolicy,
     ): Boolean = isMilestone(origin) && promptPolicy.canPromptAny(this)
 
     private suspend fun engage(
         engagementData: EngagementData,
         origin: String,
+        promptPolicy: PromptPolicy,
     ): Answer<EngagementResult, Failure> = when {
-        !engagementData.isEligible(origin) -> Answer.Success(EngagementResult.None)
+        !engagementData.isEligible(origin, promptPolicy) -> Answer.Success(EngagementResult.None)
 
         promptPolicy.canPromptReview(engagementData) ->
-            rateOrShare(engagementData, origin, isMilestone = engagementData.isMilestone(origin))
+            rateOrShare(engagementData, origin, engagementData.isMilestone(origin), promptPolicy)
 
         promptPolicy.canPromptShare(engagementData) -> share(origin, isMilestone = engagementData.isMilestone(origin))
 
@@ -136,21 +148,25 @@ internal class EngagementUseCaseImpl(
     /** Counts the occurrence and drops an expired pending prompt in the same write. */
     private suspend fun track(
         origin: String,
+        promptPolicy: PromptPolicy,
     ): Answer<EngagementData, Failure> = engagementDataRepository.updateEngagementData { engagementData ->
-        engagementData.increment(origin).clearExpiredPendingPrompt()
+        engagementData.increment(origin).clearExpiredPendingPrompt(promptPolicy)
     }
 
     private fun EngagementData.increment(
         origin: String,
     ): EngagementData = copy(counts = counts + (origin to (counts[origin] ?: 0) + 1))
 
-    private fun EngagementData.clearExpiredPendingPrompt(): EngagementData = when {
+    private fun EngagementData.clearExpiredPendingPrompt(
+        promptPolicy: PromptPolicy,
+    ): EngagementData = when {
         pendingPromptAt != null && !promptPolicy.hasPendingPrompt(this) -> copy(pendingPromptAt = null)
         else -> this
     }
 
     private fun EngagementData.isEligible(
         origin: String,
+        promptPolicy: PromptPolicy,
     ): Boolean = promptPolicy.hasPendingPrompt(this) || isMilestone(origin)
 
     private fun EngagementData.isMilestone(
@@ -165,6 +181,7 @@ internal class EngagementUseCaseImpl(
         engagementData: EngagementData,
         origin: String,
         isMilestone: Boolean,
+        promptPolicy: PromptPolicy,
     ): Answer<EngagementResult, Failure> = rateAppUseCase(RateAppUseCase.Params).coFlatMap { reviewUnavailable ->
         when {
             !reviewUnavailable -> Answer.Success(EngagementResult.ReviewLaunched)
@@ -244,6 +261,10 @@ internal class EngagementUseCaseImpl(
         engagementData.update()
     }
 }
+
+/** A provider that fails must not lose the occurrence nor break the call: the default limits apply. */
+private suspend fun EngagementPolicyProvider.policyOrDefault(): EngagementPolicy =
+    coRunCatching { policy() }.getValueOrDefault(EngagementPolicy())
 
 /** Applies [EngagementPolicy] for [EngagementUseCaseImpl]; see [EngagementUseCase]. */
 private class PromptPolicy(

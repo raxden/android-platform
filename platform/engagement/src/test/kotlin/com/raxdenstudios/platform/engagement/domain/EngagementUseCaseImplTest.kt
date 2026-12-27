@@ -72,13 +72,14 @@ internal class EngagementUseCaseImplTest {
     private fun createUseCase(
         policy: EngagementPolicy = EngagementPolicy(),
         installTime: Long = NOW - INSTALL_AGE,
+        policyProvider: EngagementPolicyProvider = EngagementPolicyProvider { policy },
     ) = EngagementUseCaseImpl(
         rateAppUseCase = rateAppUseCase,
         shareAppUseCase = shareAppUseCase,
         engagementDataRepository = engagementDataRepository,
         engagementEligibility = engagementEligibility,
         engagementTracker = engagementTracker,
-        engagementPolicy = policy,
+        engagementPolicyProvider = policyProvider,
         firstInstallTimeMillis = { installTime },
         currentTimeMillis = { clock },
     )
@@ -809,6 +810,76 @@ internal class EngagementUseCaseImplTest {
             assertEquals(NOW, storedData.pendingPromptAt)
             gate.complete(Unit)
             first.await()
+        }
+
+    @Test
+    fun `Given a policy that changes between calls When invoked again Then the next call uses the new value`() =
+        runTest {
+            var policy = EngagementPolicy(minInstallAge = 30.days)
+            useCase = createUseCase(policyProvider = { policy })
+            every { engagementEligibility.isEligible(any(), any()) } returns true
+
+            val first = useCase(EngagementUseCase.Params("app_opened"))
+            policy = EngagementPolicy()
+            val second = useCase(EngagementUseCase.Params("app_opened"))
+
+            assertEquals(Answer.Success(EngagementResult.None), first)
+            assertEquals(Answer.Success(EngagementResult.ReviewLaunched), second)
+        }
+
+    @Test
+    fun `Given a provider When invoked twice Then it is asked on each call`() = runTest {
+        var calls = 0
+        useCase = createUseCase(policyProvider = {
+            calls++
+            EngagementPolicy()
+        })
+
+        useCase(EngagementUseCase.Params("app_opened"))
+        useCase(EngagementUseCase.Params("app_opened"))
+
+        assertEquals(2, calls)
+    }
+
+    @Test
+    fun `Given a policy that blocks every prompt When invoked Then the occurrence is still counted`() = runTest {
+        useCase = createUseCase(
+            policyProvider = { EngagementPolicy(minInstallAge = 30.days) },
+        )
+        every { engagementEligibility.isEligible(any(), any()) } returns true
+
+        useCase(EngagementUseCase.Params("app_opened"))
+        useCase(EngagementUseCase.Params("app_opened"))
+
+        assertEquals(mapOf("app_opened" to 2), storedData.counts)
+    }
+
+    @Test
+    fun `Given a provider that throws When invoked Then the occurrence is counted and the default policy applies`() =
+        runTest {
+            useCase = createUseCase(policyProvider = { error("remote config failed") })
+            every { engagementEligibility.isEligible(any(), any()) } returns true
+
+            val result = useCase(EngagementUseCase.Params("app_opened"))
+
+            assertEquals(Answer.Success(EngagementResult.ReviewLaunched), result)
+            assertEquals(mapOf("app_opened" to 1), storedData.counts)
+        }
+
+    @Test
+    fun `Given a provider that throws When the app is newer than the default install age Then no prompt is shown`() =
+        runTest {
+            useCase = createUseCase(
+                installTime = NOW - 1.days.inWholeMilliseconds,
+                policyProvider = { error("remote config failed") },
+            )
+            every { engagementEligibility.isEligible(any(), any()) } returns true
+
+            val result = useCase(EngagementUseCase.Params("app_opened"))
+
+            assertEquals(Answer.Success(EngagementResult.None), result)
+            assertEquals(mapOf("app_opened" to 1), storedData.counts)
+            coVerify(exactly = 0) { rateAppUseCase(any()) }
         }
 
     @Test

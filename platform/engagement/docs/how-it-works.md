@@ -36,7 +36,7 @@ flowchart TD
 
 ## Rules that prevent nagging
 
-These are the defaults of `EngagementPolicy`:
+These are the defaults of `EngagementPolicy`. An app can change them, also from Remote Config (`EngagementPolicyProvider`):
 
 | | Review | Share |
 |---|---|---|

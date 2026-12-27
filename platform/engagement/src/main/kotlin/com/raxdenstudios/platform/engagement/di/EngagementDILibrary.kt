@@ -71,19 +71,22 @@ import com.raxdenstudios.platform.engagement.di.module.EngagementDIModule
  *
  * To change the rate limits, override the `EngagementPolicy` bound by this library with a
  * `factory` in an app module loaded after it (listed after `EngagementDILibrary` in
- * `provideLibs()`), e.g. from Remote Config. Unset properties keep their defaults. It is resolved
+ * `provideLibs()`). Unset properties keep their defaults. It is resolved
  * once, when `EngagementUseCase` (a singleton) is first created:
  *
  * ```kotlin
  * module {
  *     factory {
  *         EngagementPolicy(
- *             shareCooldown = remoteConfig.getLong("engagement_share_cooldown_days").days,
- *             minInstallAge = remoteConfig.getLong("engagement_min_install_age_days").days,
+ *             shareCooldown = 60.days,
+ *             minInstallAge = 1.days,
  *         )
  *     }
  * }
  * ```
+ *
+ * To read them from Remote Config, override `EngagementPolicyProvider` instead: it is asked on every
+ * call and may wait for the fetch.
  *
  * ## Usage
  *
