@@ -80,7 +80,7 @@ Change the limits by binding `EngagementPolicy` in a module loaded after `Engage
 module {
     factory {
         EngagementPolicy(
-            shareCooldown = remoteConfig.getLong("share_cooldown_days").days,
+            shareCooldown = 60.days,
             minInstallAge = 7.days,
         )
     }
@@ -88,7 +88,17 @@ module {
 ```
 
 Set `maxReviewAttempts` or `maxShareDeclines` to `0` to turn that prompt off.
-The policy is read once, when `EngagementUseCase` is first created.
+This policy is read once, when `EngagementUseCase` is first created.
+
+To read the limits from Remote Config, bind `EngagementPolicyProvider` instead. It is a `suspend` function, asked on every call, so it can wait for the fetch:
+
+```kotlin
+module {
+    factory<EngagementPolicyProvider> { RemoteEngagementPolicyProvider(get()) }
+}
+```
+
+The app owns the keys, their defaults and their valid ranges. If the provider throws, that call uses the default limits. See the KDoc of `EngagementPolicyProvider` for an example.
 
 ## Tips
 
@@ -108,6 +118,7 @@ The policy is read once, when `EngagementUseCase` is first created.
 | `EngagementEligibility`, `MilestoneEngagementEligibility`, `Milestones` | Milestone rules. |
 | `ShareContentProvider`, `StringResShareContentProvider` | Share text. |
 | `EngagementPolicy` | Limits and waiting times. |
+| `EngagementPolicyProvider` | Gives the limits on each call. Bind it to read them from Remote Config. |
 
 ## See also
 

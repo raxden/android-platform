@@ -8,14 +8,14 @@ import kotlin.time.Duration.Companion.hours
  * Rate limits applied by `EngagementUseCase` to the in-app review and the share prompt.
  *
  * The defaults suit most apps. `EngagementDILibrary` binds it as a Koin `factory`, so an app can
- * override it from one of its own modules (loaded after `EngagementDILibrary`), e.g. building it
- * from Remote Config:
+ * override it from one of its own modules (loaded after `EngagementDILibrary`):
  *
  * ```kotlin
- * factory { EngagementPolicy(shareCooldown = remoteConfig.getLong("share_cooldown_days").days) }
+ * factory { EngagementPolicy(minInstallAge = 1.days) }
  * ```
  *
- * `EngagementUseCase` is a singleton: the policy is resolved once, when it is first created.
+ * That policy is resolved once, when `EngagementUseCase` (a singleton) is first created. For limits
+ * read from Remote Config, override `EngagementPolicyProvider`, which is asked on every call.
  * Overriding relies on Koin definition override, so it does not work in apps that start Koin with
  * `allowOverride(false)`.
  *

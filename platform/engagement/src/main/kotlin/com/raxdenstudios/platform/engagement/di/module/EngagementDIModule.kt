@@ -13,6 +13,7 @@ import com.raxdenstudios.platform.engagement.data.tracker.EngagementTracker
 import com.raxdenstudios.platform.engagement.data.tracker.EngagementTrackerImpl
 import com.raxdenstudios.platform.engagement.domain.DefaultEngagementEligibility
 import com.raxdenstudios.platform.engagement.domain.DefaultShareContentProvider
+import com.raxdenstudios.platform.engagement.domain.EngagementPolicyProvider
 import com.raxdenstudios.platform.engagement.domain.EngagementUseCase
 import com.raxdenstudios.platform.engagement.domain.EngagementUseCaseImpl
 import com.raxdenstudios.platform.engagement.domain.MarkAppAsRatedUseCase
@@ -33,7 +34,8 @@ import org.koin.dsl.module
 /**
  * Apps may bind their own `EngagementEligibility` and `ShareContentProvider`; when absent the
  * generic defaults are used. [EngagementPolicy] is bound here with its defaults as a `factory`, so
- * an app module loaded afterwards can override it.
+ * an app module loaded afterwards can override it; an app whose limits must be waited for (Remote
+ * Config) overrides [EngagementPolicyProvider] instead.
  *
  * Persistence is self-contained: the module creates its own Room database
  * (`platform_engagement.db`), kept as a single, so consumers bind nothing for it.
@@ -65,6 +67,10 @@ class EngagementDIModule : DIModule {
             )
         }
         factory { EngagementPolicy() }
+        factory<EngagementPolicyProvider> {
+            val engagementPolicy = get<EngagementPolicy>()
+            EngagementPolicyProvider { engagementPolicy }
+        }
         single<EngagementUseCase> {
             val context = androidContext()
             EngagementUseCaseImpl(
@@ -73,7 +79,7 @@ class EngagementDIModule : DIModule {
                 engagementDataRepository = get(),
                 engagementEligibility = getOrNull() ?: DefaultEngagementEligibility(),
                 engagementTracker = get(),
-                engagementPolicy = get(),
+                engagementPolicyProvider = get(),
                 firstInstallTimeMillis = context::firstInstallTimeMillis,
             )
         }
