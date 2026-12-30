@@ -42,6 +42,14 @@ Modules and the BOM are released together.
 If a version already exists in the bucket, the release fails before it uploads anything.
 If a run stopped half way (no `.pom` file uploaded yet), you can run it again.
 
+## Dependencies between libraries
+
+The published `.pom` and `.module` files list the other `platform-*` libraries that a library needs. For example, `platform-engagement` needs `platform-device`, and `platform-device` needs `platform-ui`.
+
+Old versions have a problem: their published files also contain excludes, so an app does not get the `platform-*` libraries that come through another library. For example, an app that adds an old `platform-engagement` does not get `platform-ui`, and must add it too. A published version never changes, so each library has the correct files only from its first release after this fix.
+
+The root `build.gradle.kts` stops the build from using published `platform-*` artifacts instead of the local modules. It replaces them with a dependency substitution. Do not use `exclude` for this. Gradle also publishes the excludes, and apps would lose the libraries that come through another library.
+
 ## Run a release by hand
 
 Open *Run workflow* on `ci_publish.yml`. These are the inputs:
