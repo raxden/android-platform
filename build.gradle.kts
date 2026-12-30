@@ -1,7 +1,7 @@
 import com.adarshr.gradle.testlogger.theme.ThemeType
-import extension.getLibraryArtifactIds
 import extension.getProperty
 import extension.getPublicationName
+import extension.libraryModules
 import java.time.Duration
 import org.gradle.api.publish.PublishingExtension
 
@@ -82,22 +82,33 @@ subprojects {
 
 // Prevent duplicate library artifacts on the classpath.
 //
-// This project produces all commons-* modules locally (projects.libraries.*). Transitive
+// This project produces all platform-* modules locally (projects.platform.*). Transitive
 // dependencies may, however, pull the same libraries as *published* artifacts from Maven
-// Central (com.raxdenstudios:commons-*). Excluding those published coordinates guarantees
-// that only the local source modules are used, avoiding version conflicts and duplicate
-// classes. Project dependencies are unaffected because their module name is the Gradle
-// project name (e.g. "core"), not the published artifactId (e.g. "commons-core").
+// (com.raxdenstudios:platform-*). Replacing those published coordinates with the local module
+// guarantees that only the source modules are used, avoiding version conflicts and duplicate
+// classes. The commons-* libraries are external here and are not affected.
 //
-// The list is derived dynamically from each library module's publish configuration, so new
-// modules are picked up automatically. It must run inside projectsEvaluated so every module's
-// publication is already configured before reading its artifactId.
+// This must stay a resolution rule. An `exclude` on the configurations is also published: it is
+// copied to every dependency in the POM and the .module file, and apps then lose the transitive
+// platform-* libraries, for example the platform-ui that platform-engagement gets through
+// platform-device. Excluding only on resolvable configurations is not enough, because the
+// published runtime variant of an Android library extends releaseRuntimeClasspath.
+//
+// The coordinates come from each library module's publications, so new modules are picked up
+// automatically. It must run inside projectsEvaluated so every publication is already configured
+// before reading its artifactId.
 gradle.projectsEvaluated {
-    val libraryArtifactIds = getLibraryArtifactIds()
-    subprojects.forEach { module ->
-        module.configurations.all {
-            libraryArtifactIds.forEach { artifactId ->
-                exclude(group = "com.raxdenstudios", module = artifactId)
+    val localModules = libraryModules().flatMap { module ->
+        module.extensions.getByType<PublishingExtension>().publications
+            .withType<MavenPublication>()
+            .map { publication -> "${publication.groupId}:${publication.artifactId}" to module.path }
+    }
+    subprojects.forEach { subproject ->
+        subproject.configurations.matching { it.isCanBeResolved }.configureEach {
+            resolutionStrategy.dependencySubstitution {
+                localModules.forEach { (coordinates, path) ->
+                    substitute(module(coordinates)).using(project(path))
+                }
             }
         }
     }

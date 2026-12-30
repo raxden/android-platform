@@ -7,7 +7,7 @@ import androidx.compose.material3.darkColorScheme
 import androidx.compose.material3.lightColorScheme
 import androidx.compose.runtime.Composable
 import androidx.compose.ui.tooling.preview.Preview
-import com.raxdenstudios.commons.android.compose.preview.DevicePreviews
+import com.raxdenstudios.commons.android.compose.preview.PreviewDevices
 import com.raxdenstudios.platform.ui.theme.PreviewTheme
 import com.raxdenstudios.platform.whatsnew.R
 import com.raxdenstudios.platform.whatsnew.domain.model.WhatsNewItem
@@ -59,13 +59,13 @@ private fun WhatsNewSheetPreview(
     }
 }
 
-@DevicePreviews
+@PreviewDevices
 @Composable
 private fun WhatsNewSheetOneItemPreview() {
     WhatsNewSheetPreview(release = WhatsNewSheetSamples.oneItem)
 }
 
-@DevicePreviews
+@PreviewDevices
 @Composable
 private fun WhatsNewSheetFourItemsPreview() {
     WhatsNewSheetPreview(release = WhatsNewSheetSamples.fourItems)

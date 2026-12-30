@@ -6,7 +6,7 @@ import androidx.compose.runtime.Composable
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.platform.testTag
 import com.raxdenstudios.commons.android.compose.model.StringResource
-import com.raxdenstudios.commons.android.compose.preview.DevicePreviews
+import com.raxdenstudios.commons.android.compose.preview.PreviewDevices
 import com.raxdenstudios.platform.consent.R
 import com.raxdenstudios.platform.ui.Component
 import com.raxdenstudios.platform.ui.ScreenState
@@ -114,7 +114,7 @@ private fun Switches(
     }
 }
 
-@DevicePreviews
+@PreviewDevices
 @Composable
 private fun ConsentSettingsContentPreview() {
     PreviewTheme {

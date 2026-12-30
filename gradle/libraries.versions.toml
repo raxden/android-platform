@@ -68,6 +68,9 @@ play-services-base = "18.11.1"
 play-services-games-v2 = "22.1.0"
 androidx-credentials = "1.6.0"
 googleid = "1.2.1"
+play-services-ads = "25.5.0"
+user-messaging-platform = "4.0.0"
+billing = "9.1.0"
 maps-compose = "8.3.0"
 play-review = "2.0.2"
 play-update = "2.1.0"
@@ -141,13 +144,13 @@ timber-test = "1.0.1"
 # -------------------------------------------------------------------
 # Your artifacts
 # -------------------------------------------------------------------
-android-versioning = "0.57.30"
-android-publish-library = "0.57.30"
-android-publish-platform = "0.57.30"
+# KMP modules need 0.58.0 or later (see docs/plugins-library.md)
+android-versioning = "0.58.0"
+android-publish-library = "0.58.0"
+android-publish-platform = "0.58.0"
 
-commons-bom = "4.1.3"
-platform-bom = "2.2.12"
-component-bom = "1.1.1"
+commons-bom = "4.1.4"
+platform-bom = "3.11.0"
 junit-jupiter = "5.10.0"
 junit4 = "4.13.2"
 
@@ -253,6 +256,9 @@ play-services-games-v2 = { module = "com.google.android.gms:play-services-games-
 androidx-credentials = { module = "androidx.credentials:credentials", version.ref = "androidx-credentials" }
 androidx-credentials-play-services-auth = { module = "androidx.credentials:credentials-play-services-auth", version.ref = "androidx-credentials" }
 googleid = { module = "com.google.android.libraries.identity.googleid:googleid", version.ref = "googleid" }
+play-services-ads = { module = "com.google.android.gms:play-services-ads", version.ref = "play-services-ads" }
+user-messaging-platform = { module = "com.google.android.ump:user-messaging-platform", version.ref = "user-messaging-platform" }
+billing-ktx = { module = "com.android.billingclient:billing-ktx", version.ref = "billing" }
 maps-compose = { module = "com.google.maps.android:maps-compose", version.ref = "maps-compose" }
 maps-compose-utils = { module = "com.google.maps.android:maps-compose-utils", version.ref = "maps-compose" }
 play-update = { module = "com.google.android.play:app-update", version.ref = "play-update" }
@@ -279,6 +285,7 @@ koin-compose-viewmodel-navigation = { module = "io.insert-koin:koin-compose-view
 # -------------------------------------------------------------------
 # KotlinX
 # -------------------------------------------------------------------
+coroutines-core = { module = "org.jetbrains.kotlinx:kotlinx-coroutines-core", version.ref = "coroutines" }
 coroutines-android = { module = "org.jetbrains.kotlinx:kotlinx-coroutines-android", version.ref = "coroutines" }
 coroutines-play-services = { module = "org.jetbrains.kotlinx:kotlinx-coroutines-play-services", version.ref = "coroutines" }
 coroutines-guava = { module = "org.jetbrains.kotlinx:kotlinx-coroutines-guava", version.ref = "coroutines" }
@@ -378,18 +385,10 @@ platform-network = { module = "com.raxdenstudios:platform-network" }
 platform-featureflag = { module = "com.raxdenstudios:platform-featureflag" }
 platform-notification = { module = "com.raxdenstudios:platform-notification" }
 platform-games = { module = "com.raxdenstudios:platform-games" }
-platform-consent = { module = "com.raxdenstudios:platform-consent" }
 platform-auth = { module = "com.raxdenstudios:platform-auth" }
+platform-consent = { module = "com.raxdenstudios:platform-consent" }
 platform-whatsnew = { module = "com.raxdenstudios:platform-whatsnew" }
 platform-announcement = { module = "com.raxdenstudios:platform-announcement" }
-
-# -------------------------------------------------------------------
-# RaxdenStudios - Android component libs
-# -------------------------------------------------------------------
-
-component-bom = { module = "com.raxdenstudios:component-bom", version.ref = "component-bom" }
-component-rating = { module = "com.raxdenstudios:component-rating" }
-component-permission = { module = "com.raxdenstudios:component-permission" }
 
 # -------------------------------------------------------------------
 # Build-logic / plugin classpath dependencies (included build)
@@ -480,6 +479,7 @@ android-feature-conventions = { id = "android-feature-conventions" }
 android-library-conventions = { id = "android-library-conventions" }
 android-project-conventions = { id = "android-project-conventions" }
 android-screenshot-test-conventions = { id = "android-screenshot-test-conventions" }
+kmp-library-conventions = { id = "kmp-library-conventions" }
 
 
 [bundles]

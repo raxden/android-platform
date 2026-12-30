@@ -14,7 +14,7 @@ import androidx.compose.ui.graphics.vector.ImageVector
 import androidx.compose.ui.graphics.vector.addPathNodes
 import androidx.compose.ui.unit.DpSize
 import androidx.compose.ui.unit.dp
-import com.raxdenstudios.commons.android.compose.preview.DevicePreviews
+import com.raxdenstudios.commons.android.compose.preview.PreviewDevices
 import com.raxdenstudios.platform.ui.theme.PreviewTheme
 
 /**
@@ -65,7 +65,7 @@ private const val VIEWPORT_HEIGHT = 90f
 private const val STROKE_WIDTH = 3f
 private const val WAVES_ALPHA = 0.6f
 
-@DevicePreviews
+@PreviewDevices
 @Composable
 private fun AppUpdateIllustrationPreview() {
     PreviewTheme {

@@ -25,7 +25,7 @@ import androidx.compose.ui.Modifier
 import androidx.compose.ui.unit.dp
 import com.raxdenstudios.commons.android.compose.model.StringResource
 import com.raxdenstudios.commons.android.compose.model.StringResource.PlainText
-import com.raxdenstudios.commons.android.compose.preview.DevicePreviews
+import com.raxdenstudios.commons.android.compose.preview.PreviewDevices
 import com.raxdenstudios.platform.ui.theme.AppComposeTheme
 import com.raxdenstudios.platform.ui.theme.Icons
 import com.raxdenstudios.platform.ui.theme.Spacing
@@ -263,7 +263,7 @@ object Item {
     }
 }
 
-@DevicePreviews
+@PreviewDevices
 @Composable
 private fun ListItemsPreview() {
     AppComposeTheme {
