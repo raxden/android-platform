@@ -10,7 +10,7 @@ import androidx.compose.runtime.Composable
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import com.raxdenstudios.commons.android.compose.model.StringResource
-import com.raxdenstudios.commons.android.compose.preview.DevicePreviews
+import com.raxdenstudios.commons.android.compose.preview.PreviewDevices
 import com.raxdenstudios.platform.ui.theme.Icons
 import com.raxdenstudios.platform.ui.theme.PreviewTheme
 import com.raxdenstudios.platform.ui.theme.Spacing
@@ -85,7 +85,7 @@ object Header {
     }
 }
 
-@DevicePreviews
+@PreviewDevices
 @Composable
 private fun HeaderPreview() {
     PreviewTheme {

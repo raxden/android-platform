@@ -18,7 +18,7 @@ import androidx.compose.ui.platform.testTag
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.text.style.TextAlign
 import com.raxdenstudios.commons.android.compose.model.StringResource
-import com.raxdenstudios.commons.android.compose.preview.DevicePreviews
+import com.raxdenstudios.commons.android.compose.preview.PreviewDevices
 import com.raxdenstudios.platform.consent.R
 import com.raxdenstudios.platform.consent.ui.consent.ConsentAction
 import com.raxdenstudios.platform.consent.ui.consent.ConsentUIState
@@ -215,7 +215,7 @@ private fun SaveButton(
     )
 }
 
-@DevicePreviews
+@PreviewDevices
 @Composable
 private fun ConsentContentPreview() {
     PreviewTheme {
@@ -223,7 +223,7 @@ private fun ConsentContentPreview() {
     }
 }
 
-@DevicePreviews
+@PreviewDevices
 @Composable
 private fun ConsentContentSingleChoicePreview() {
     PreviewTheme {
@@ -231,7 +231,7 @@ private fun ConsentContentSingleChoicePreview() {
     }
 }
 
-@DevicePreviews
+@PreviewDevices
 @Composable
 private fun ConsentContentSeparateChoicesPreview() {
     PreviewTheme {

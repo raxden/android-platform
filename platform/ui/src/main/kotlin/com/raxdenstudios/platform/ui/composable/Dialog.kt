@@ -5,7 +5,7 @@ import androidx.compose.material3.TextButton
 import androidx.compose.runtime.Composable
 import com.raxdenstudios.commons.android.compose.model.StringResource
 import com.raxdenstudios.commons.android.compose.model.StringResource.PlainText
-import com.raxdenstudios.commons.android.compose.preview.DevicePreviews
+import com.raxdenstudios.commons.android.compose.preview.PreviewDevices
 import com.raxdenstudios.platform.ui.theme.AppComposeTheme
 
 object Dialog {
@@ -57,7 +57,7 @@ object Dialog {
 }
 
 @SuppressLint("VisibleForTests")
-@DevicePreviews
+@PreviewDevices
 @Composable
 private fun ErrorDialogPreview() {
     AppComposeTheme {

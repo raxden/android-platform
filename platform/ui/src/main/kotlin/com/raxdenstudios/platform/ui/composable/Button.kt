@@ -30,7 +30,7 @@ import androidx.compose.ui.text.style.TextAlign
 import androidx.compose.ui.unit.dp
 import com.raxdenstudios.commons.android.compose.model.ImageResource
 import com.raxdenstudios.commons.android.compose.model.StringResource
-import com.raxdenstudios.commons.android.compose.preview.DevicePreviews
+import com.raxdenstudios.commons.android.compose.preview.PreviewDevices
 import com.raxdenstudios.platform.ui.motion.appearShine
 import com.raxdenstudios.platform.ui.theme.Icons
 import com.raxdenstudios.platform.ui.theme.PreviewTheme
@@ -239,7 +239,7 @@ object Button {
     }
 }
 
-@DevicePreviews
+@PreviewDevices
 @Composable
 internal fun ButtonsPreview() {
     PreviewTheme {
@@ -271,7 +271,7 @@ internal fun ButtonsPreview() {
     }
 }
 
-@DevicePreviews
+@PreviewDevices
 @Composable
 internal fun LargeButtonsPreview() {
     PreviewTheme {

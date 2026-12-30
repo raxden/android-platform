@@ -15,7 +15,7 @@ import androidx.compose.ui.Modifier
 import androidx.compose.ui.text.style.TextOverflow
 import com.raxdenstudios.commons.android.compose.model.ImageResource
 import com.raxdenstudios.commons.android.compose.model.StringResource
-import com.raxdenstudios.commons.android.compose.preview.DevicePreviews
+import com.raxdenstudios.commons.android.compose.preview.PreviewDevices
 import com.raxdenstudios.platform.ui.theme.Icons
 import com.raxdenstudios.platform.ui.theme.PreviewTheme
 import com.raxdenstudios.platform.ui.theme.Spacing
@@ -116,7 +116,7 @@ object TopBar {
 }
 
 @OptIn(ExperimentalMaterial3Api::class)
-@DevicePreviews
+@PreviewDevices
 @Composable
 internal fun TopBarPreview() {
     PreviewTheme {

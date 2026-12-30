@@ -17,7 +17,7 @@ import androidx.compose.ui.unit.Dp
 import androidx.compose.ui.unit.dp
 import com.raxdenstudios.commons.android.compose.model.ImageResource
 import com.raxdenstudios.commons.android.compose.model.StringResource
-import com.raxdenstudios.commons.android.compose.preview.DevicePreviews
+import com.raxdenstudios.commons.android.compose.preview.PreviewDevices
 import com.raxdenstudios.platform.ui.theme.Icons
 import com.raxdenstudios.platform.ui.theme.PreviewTheme
 import com.raxdenstudios.platform.ui.theme.Spacing
@@ -97,7 +97,7 @@ internal fun imageTint(
     is ImageResource.Drawable -> null
 }
 
-@DevicePreviews
+@PreviewDevices
 @Composable
 internal fun EmptyStatePreview() {
     PreviewTheme {

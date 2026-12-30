@@ -23,7 +23,7 @@ import androidx.compose.ui.window.DialogProperties
 import androidx.compose.ui.window.DialogWindowProvider
 import androidx.core.view.WindowCompat
 import com.raxdenstudios.commons.android.compose.model.StringResource
-import com.raxdenstudios.commons.android.compose.preview.DevicePreviews
+import com.raxdenstudios.commons.android.compose.preview.PreviewDevices
 import com.raxdenstudios.platform.device.R
 import com.raxdenstudios.platform.ui.composable.Button
 import com.raxdenstudios.platform.ui.composable.Label
@@ -144,7 +144,7 @@ internal object RequiredUpdateTestTags {
 
 private const val LIGHT_BACKGROUND_LUMINANCE = 0.5f
 
-@DevicePreviews
+@PreviewDevices
 @Composable
 private fun RequiredUpdateContentPreview() {
     PreviewTheme {
