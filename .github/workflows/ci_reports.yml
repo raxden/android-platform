@@ -55,7 +55,7 @@ jobs:
         with:
           robolectric-cache: 'true'
 
-      - uses: ./.github/local-actions/konan-cache
+      - uses: raxden/android-github-actions/konan_cache@master
         with:
           save: 'true'
 

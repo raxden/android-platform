@@ -45,26 +45,20 @@ The unit tests only build the Android and common code. The `compileIos` job runs
 
 ### Kotlin/Native cache
 
-The Kotlin/Native compiler is in `~/.konan` and is more than 1 GB. The local action `.github/local-actions/konan-cache` caches it, with one entry for each Kotlin version. Only `ci_reports.yml` saves this cache. Other jobs only restore it. After a new Kotlin version, the jobs download the compiler until `master` saves the new cache.
+The Kotlin/Native compiler is in `~/.konan` and is more than 1 GB. The shared action `raxden/android-github-actions/konan_cache` caches it, with one entry for each Kotlin version. Only `ci_reports.yml` saves this cache. Other jobs only restore it. After a new Kotlin version, the jobs download the compiler until `master` saves the new cache.
 
 ### Published artifacts
 
 Each KMP module publishes four artifacts. For `core` they are `platform-core`, `platform-core-android`, `platform-core-iosarm64` and `platform-core-iossimulatorarm64`.
 
-If a machine cannot build iOS, Gradle still ends without error and publishes `platform-core` without iOS. A published version never changes. The script `.github/scripts/check_kmp_publication.sh` stops this. It checks the local staging folder, and fails if:
+If a machine cannot build iOS, Gradle still ends without error and publishes `platform-core` without iOS. A published version never changes. The shared action `publish_maven_r2` stops this. It checks the local staging folder, and fails if:
 
 - an iOS artifact has no `.pom`, `.module` or `.klib` file, or
 - the `.module` file of the main artifact does not list an iOS target.
 
-The artifact name must be `platform-` and the folder name of the module.
+The artifact name must be `platform-` and the folder name of the module. The workflows pass this prefix in the `artifact-prefix` input, in `ci.yml` and in `ci_publish.yml`. Without it, a release with a KMP module fails.
 
-Both the pull request dry run and the release run this check. They pass the script in the `staging-check` input of `publish_maven_r2`. The action runs it after the build and before the upload. If the check fails, nothing is uploaded. If you move or rename the script, change the input in `ci.yml` and in `ci_publish.yml`.
-
-To run the check on your machine, publish to the staging folder first. Then run:
-
-```bash
-MODULES='[":platform:core"]' bash .github/scripts/check_kmp_publication.sh
-```
+Both the pull request dry run and the release run this check, after the build and before the upload. If the check fails, nothing is uploaded. The [README of the action](https://github.com/raxden/android-github-actions/blob/master/publish_maven_r2/README.md#kotlin-multiplatform-check) says how to run it on your machine.
 
 ## How a release works
 
