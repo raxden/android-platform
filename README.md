@@ -7,7 +7,7 @@
 
 Android Platform is a set of shared Android libraries for the RaxdenStudios apps.
 They are built on Jetpack Compose, Kotlin coroutines, Koin and Firebase.
-`platform-core` is a Kotlin Multiplatform library: it also works on iOS.
+`platform-core` is a Kotlin Multiplatform library: it also works on iOS. `platform-billing` is one too, but it has no store on iOS yet, so billing does not work there.
 
 Requirements: min SDK 28, target SDK 36, Kotlin 2.3, Java 17.
 
@@ -18,6 +18,7 @@ Requirements: min SDK 28, target SDK 36, Kotlin 2.3, Java 17.
 | `platform-bom` | Bill of Materials. Keeps all module versions compatible. |
 | [`platform-announcement`](platform/announcement/README.md) | Free-text push announcements (to everyone or to one device): checks, daily limit and posting. |
 | [`platform-auth`](platform/auth/README.md) | Optional user account: Sign in with Google (Credential Manager) on Firebase Auth, ID tokens, sign-out and account deletion. |
+| [`platform-billing`](platform/billing/README.md) | Premium with one-time products of Google Play: purchase, restore, sync and the Premium stored on the device. On iOS it only compiles. |
 | [`platform-consent`](platform/consent/README.md) | Asks for the data consent where the law needs it, and turns Firebase Analytics and Crashlytics on or off. |
 | [`platform-core`](platform/core/README.md) | Dependency injection setup, startup of Koin, `Failure`, use case interfaces. |
 | [`platform-ui`](platform/ui/README.md) | Compose components, theme, screen base classes and navigation helpers. |
@@ -68,7 +69,7 @@ The BOM is tagged with its bare version (for example `3.0.3`).
 ```bash
 ./gradlew build          # compile all modules
 ./gradlew test           # unit tests
-./gradlew compileKotlinIosArm64 compileKotlinIosSimulatorArm64   # iOS code of platform-core
+./gradlew compileKotlinIosArm64 compileKotlinIosSimulatorArm64   # iOS code of platform-core and platform-billing
 ./gradlew jacocoTestReport   # coverage reports
 ```
 

@@ -149,8 +149,8 @@ android-versioning = "0.58.0"
 android-publish-library = "0.58.0"
 android-publish-platform = "0.58.0"
 
-commons-bom = "4.2.1"
-platform-bom = "3.11.0"
+commons-bom = "4.4.1"
+platform-bom = "3.12.0"
 junit-jupiter = "5.10.0"
 junit4 = "4.13.2"
 
