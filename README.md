@@ -7,6 +7,7 @@
 
 Android Platform is a set of shared Android libraries for the RaxdenStudios apps.
 They are built on Jetpack Compose, Kotlin coroutines, Koin and Firebase.
+`platform-core` is a Kotlin Multiplatform library: it also works on iOS.
 
 Requirements: min SDK 28, target SDK 36, Kotlin 2.3, Java 17.
 
@@ -67,6 +68,7 @@ The BOM is tagged with its bare version (for example `3.0.3`).
 ```bash
 ./gradlew build          # compile all modules
 ./gradlew test           # unit tests
+./gradlew compileKotlinIosArm64 compileKotlinIosSimulatorArm64   # iOS code of platform-core
 ./gradlew jacocoTestReport   # coverage reports
 ```
 

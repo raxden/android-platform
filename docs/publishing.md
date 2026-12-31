@@ -14,7 +14,7 @@ Back to the [root README](../README.md).
 
 | Workflow | Trigger | What it does |
 |---|---|---|
-| `ci.yml` | Pull request | Checkstyle, build, unit tests, and a dry run of the publication for changed modules and the BOM. |
+| `ci.yml` | Pull request | Checkstyle, build, unit tests, iOS compile, and a dry run of the publication for changed modules and the BOM. |
 | `ci_publish.yml` | Push to `master`, manual | Makes one release: bumps versions, publishes, pushes the bump commits and the BOM tag. |
 | `ci_bump.yml` | Manual | Bumps module versions by hand. |
 | `ci_reports.yml` | Push to `master`, manual | Runs unit tests and creates coverage reports in one job, then sends them to Codecov. |
@@ -24,6 +24,41 @@ Nothing is copied into this repository.
 A change in the shared repository reaches this repository on the next run, with no review here.
 To test such a change, point the `uses:` lines of a draft PR to a branch of the shared repository.
 Switch back to `@master` before you merge.
+
+## Pull request checks
+
+`ci.yml` has these jobs:
+
+- `checkstyle`: runs Detekt.
+- `verify`: assembles the debug build and runs the unit tests in one Gradle call.
+- `compileIos`: compiles the iOS code of the Kotlin Multiplatform (KMP) modules.
+- `publishDryRun`: bumps versions locally from the PR title, builds and signs the artifacts, and checks them against the public repository. It fails if a version is already published. It also fails if a KMP module has no iOS artifacts.
+- `status`: one final check that depends on the others. Its name is `Status`, and it is the required check.
+
+## Kotlin Multiplatform modules
+
+A KMP module has the targets `android`, `iosArm64` and `iosSimulatorArm64`. It has a `src/commonMain` folder.
+
+### iOS compile
+
+The unit tests only build the Android and common code. The `compileIos` job runs `compileKotlinIosArm64` and `compileKotlinIosSimulatorArm64` on Linux. Gradle runs them only in the modules that have these tasks. It is a separate job, so it runs at the same time as `verify` and does not use its 20 minutes.
+
+### Kotlin/Native cache
+
+The Kotlin/Native compiler is in `~/.konan` and is more than 1 GB. The shared action `raxden/android-github-actions/konan_cache` caches it, with one entry for each Kotlin version. Only `ci_reports.yml` saves this cache. Other jobs only restore it. After a new Kotlin version, the jobs download the compiler until `master` saves the new cache.
+
+### Published artifacts
+
+Each KMP module publishes four artifacts. For `core` they are `platform-core`, `platform-core-android`, `platform-core-iosarm64` and `platform-core-iossimulatorarm64`.
+
+If a machine cannot build iOS, Gradle still ends without error and publishes `platform-core` without iOS. A published version never changes. The shared action `publish_maven_r2` stops this. It checks the local staging folder, and fails if:
+
+- an iOS artifact has no `.pom`, `.module` or `.klib` file, or
+- the `.module` file of the main artifact does not list an iOS target.
+
+The artifact name must be `platform-` and the folder name of the module. The workflows pass this prefix in the `artifact-prefix` input, in `ci.yml` and in `ci_publish.yml`. Without it, a release with a KMP module fails.
+
+Both the pull request dry run and the release run this check, after the build and before the upload. If the check fails, nothing is uploaded. The [README of the action](https://github.com/raxden/android-github-actions/blob/master/publish_maven_r2/README.md#kotlin-multiplatform-check) says how to run it on your machine.
 
 ## How a release works
 

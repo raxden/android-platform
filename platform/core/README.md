@@ -9,13 +9,40 @@ Back to the [root README](../../README.md).
 |---|---|
 | `DIApp`, `KoinDIApp` | The app DI graph. `KoinDIApp` starts Koin with the modules of all libraries. |
 | `DILibrary`, `DIModule`, `FeatureDILibrary` | Building blocks to declare Koin modules. |
-| `CoreDILibrary` | Binds `DispatcherProvider`, `CoroutineScopeProvider` and `WorkManager`. |
+| `CoreDILibrary` | Binds `DispatcherProvider` and `CoroutineScopeProvider`, and `WorkManager` on Android. |
 | `DIAppProvider`, `DIInitializer` | Start the app DI at app startup. See [Starting DI](docs/starting-di.md). |
 | `Failure` | The domain error. It is carried in `Answer<T, Failure>`. |
 | `SuspendUseCase`, `FlowUseCase` | Interfaces for use cases. |
 | `Task.awaitAnswer` | Waits for a Play Services `Task` and returns an `Answer`. |
 
+## Add it
+
+```kotlin
+dependencies {
+    implementation(platform("com.raxdenstudios:platform-bom:<version>"))
+    implementation("com.raxdenstudios:platform-core")
+}
+```
+
+See the root README for the repository setup. In a Kotlin Multiplatform module, add the same dependency to `commonMain`. Add also `koin-core` if your code uses a Koin `Module`: on Android this library does not expose it. In `commonMain`, add `commons-core` and `commons-coroutines` too if your code uses `Answer` or the providers.
+
+## Platforms
+
+This is a Kotlin Multiplatform library. It has three targets: Android, `iosArm64` (devices) and `iosSimulatorArm64` (simulators on Apple Silicon). There is no target for simulators on Intel Macs.
+
+| Code | Android | iOS |
+|---|---|---|
+| `Failure`, `toUnknownError`, `SuspendUseCase`, `FlowUseCase` | yes | yes |
+| `DILibrary`, `DIModule`, `FeatureDILibrary` | yes | yes |
+| `CoreDILibrary` | yes | yes, without `WorkManager` |
+| `DIApp`, `KoinDIApp`, `DIAppProvider`, `DIInitializer` | yes | no |
+| `Task.awaitAnswer`, `Task.awaitUnitAnswer` | yes | no |
+
+You can use the Android-only code from `androidMain`, not from `commonMain`. The library does not start Koin on iOS yet.
+
 ## Set up
+
+These steps are for Android.
 
 1. Create the app DI by extending `KoinDIApp`. List the libraries in `provideLibs()`:
 
@@ -45,7 +72,7 @@ All are unqualified singletons:
 |---|---|
 | `DispatcherProvider` (commons-coroutines) | `DefaultDispatcherProvider()` |
 | `CoroutineScopeProvider` (commons-coroutines) | `DefaultCoroutineScopeProvider(dispatcherProvider = get())` |
-| `WorkManager` | `WorkManager.getInstance(androidContext())` |
+| `WorkManager` (Android only) | `WorkManager.getInstance(androidContext())` |
 
 Other libraries bind the types they own. For example, `DeviceDILibrary` binds `FirebaseAnalytics` and `PermissionsManager`.
 
@@ -93,6 +120,8 @@ interface FlowUseCase<in Params, out Data> {
 ```
 
 ## Await a Play Services task
+
+This is for Android only.
 
 `Task<T>.awaitAnswer(errorMessage, timeout)` is in `com.raxdenstudios.platform.core.data.ext`.
 It waits for a Google Play Services or Firebase `Task` and returns `Answer<T, Failure>`.

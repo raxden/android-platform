@@ -274,6 +274,7 @@ hilt-test = { module = "com.google.dagger:hilt-android-testing", version.ref = "
 # -------------------------------------------------------------------
 # Koin
 # -------------------------------------------------------------------
+koin-core = { module = "io.insert-koin:koin-core", version.ref = "koin" }
 koin-android = { module = "io.insert-koin:koin-android", version.ref = "koin" }
 koin-workmanager = { module = "io.insert-koin:koin-androidx-workmanager", version.ref = "koin" }
 koin-compose = { module = "io.insert-koin:koin-androidx-compose", version.ref = "koin" }
