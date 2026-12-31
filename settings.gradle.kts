@@ -78,6 +78,7 @@ include(":bom")
 
 include(":platform:announcement")
 include(":platform:auth")
+include(":platform:billing")
 include(":platform:consent")
 include(":platform:core")
 include(":platform:device")
