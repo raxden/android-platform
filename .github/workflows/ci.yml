@@ -74,9 +74,27 @@ jobs:
           gradle-args: assemble${{ env.BUILD_TYPE }} --configuration-cache
           retention-days: ${{ env.RETENTION_DAYS }}
 
+  # The KMP modules have no assembleDebug and the unit tests only build their Android and common code.
+  # Run from the root, each task selects only the modules that have it. Linux cross-compiles the klibs.
+  compileIos:
+    name: Compile iOS (KMP modules)
+    runs-on: ubuntu-latest
+    timeout-minutes: 20
+
+    steps:
+      - uses: actions/checkout@v7
+
+      - uses: raxden/android-github-actions/setup@master
+
+      # PR jobs only restore the cache (the Reports workflow saves it)
+      - uses: ./.github/local-actions/konan-cache
+
+      - name: Compile iOS code
+        run: ./gradlew compileKotlinIosArm64 compileKotlinIosSimulatorArm64 --configuration-cache
+
   status:
     name: Status
-    needs: [ info, checkstyle, verify, publishDryRun ]
+    needs: [ info, checkstyle, verify, compileIos, publishDryRun ]
     runs-on: ubuntu-latest
     timeout-minutes: 5
     if: always()
@@ -89,15 +107,17 @@ jobs:
           INFO_RESULT: ${{ needs.info.result }}
           CHECKSTYLE_RESULT: ${{ needs.checkstyle.result }}
           VERIFY_RESULT: ${{ needs.verify.result }}
+          COMPILE_IOS_RESULT: ${{ needs.compileIos.result }}
           DRY_RUN_RESULT: ${{ needs.publishDryRun.result }}
         run: |
           set -euo pipefail
           echo "Info: $INFO_RESULT"
           echo "Code style: $CHECKSTYLE_RESULT"
           echo "Build and unit tests: $VERIFY_RESULT"
+          echo "Compile iOS: $COMPILE_IOS_RESULT"
           echo "Publish dry run: $DRY_RUN_RESULT"
 
-          for result in "$INFO_RESULT" "$CHECKSTYLE_RESULT" "$VERIFY_RESULT"; do
+          for result in "$INFO_RESULT" "$CHECKSTYLE_RESULT" "$VERIFY_RESULT" "$COMPILE_IOS_RESULT"; do
             if [[ "$result" != "success" ]]; then
               echo "::error::One or more jobs did not succeed"
               exit 1
@@ -130,6 +150,8 @@ jobs:
           fetch-depth: 0
 
       - uses: raxden/android-github-actions/setup@master
+
+      - uses: ./.github/local-actions/konan-cache
 
       # Diffs the PR base and head commits (from the event payload), so it works on the head-branch checkout.
       # It runs before the local bump commits are created.
@@ -184,6 +206,7 @@ jobs:
         with:
           modules: ${{ steps.modules.outputs.modulesWithBom }}
           dry-run: 'true'
+          staging-check: .github/scripts/check_kmp_publication.sh
           signing-key: ${{ secrets.SIGNING_KEY }}
           signing-key-id: ${{ secrets.SIGNING_KEY_ID }}
           signing-password: ${{ secrets.SIGNING_PASSWORD }}

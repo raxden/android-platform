@@ -1,0 +1,30 @@
+name: 'Kotlin/Native cache'
+description: 'Caches the Kotlin/Native compiler and its dependencies (~/.konan, over 1 GB), one entry per Kotlin version. Call it after actions/checkout'
+
+inputs:
+  save:
+    description: 'true: restore, and save at the end of the job. Only one master job does this; the others only restore'
+    required: false
+    default: 'false'
+
+runs:
+  using: composite
+  steps:
+    - name: Read the Kotlin version
+      id: kotlin
+      shell: bash
+      run: bash "$GITHUB_ACTION_PATH/scripts/read_kotlin_version.sh"
+
+    - name: Restore ~/.konan
+      if: inputs.save != 'true'
+      uses: actions/cache/restore@v6
+      with:
+        path: ~/.konan
+        key: konan-v1-${{ runner.os }}-${{ runner.arch }}-${{ steps.kotlin.outputs.version }}
+
+    - name: Restore and save ~/.konan
+      if: inputs.save == 'true'
+      uses: actions/cache@v6
+      with:
+        path: ~/.konan
+        key: konan-v1-${{ runner.os }}-${{ runner.arch }}-${{ steps.kotlin.outputs.version }}

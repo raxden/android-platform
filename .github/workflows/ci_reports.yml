@@ -49,11 +49,15 @@ jobs:
     steps:
       - uses: actions/checkout@v7
 
-      # The only job that saves the Gradle and Robolectric caches on master: it resolves the widest
+      # The only job that saves the Gradle, Robolectric and Kotlin/Native caches on master: it resolves the widest
       # dependency set (compile and test classpaths, Robolectric jars). All other master jobs are read-only.
       - uses: raxden/android-github-actions/setup@master
         with:
           robolectric-cache: 'true'
+
+      - uses: ./.github/local-actions/konan-cache
+        with:
+          save: 'true'
 
       - name: Execute unit tests
         uses: raxden/android-github-actions/unit_tests@master
@@ -68,3 +72,7 @@ jobs:
           token: ${{ secrets.CODECOV_TOKEN }}
           build-type: ${{ env.BUILD_TYPE }}
           retention-days: ${{ env.RETENTION_DAYS }}
+
+      # Adds the iOS dependencies and the Kotlin/Native compiler to the caches that the PR jobs restore
+      - name: Compile iOS code
+        run: ./gradlew compileKotlinIosArm64 compileKotlinIosSimulatorArm64 --configuration-cache

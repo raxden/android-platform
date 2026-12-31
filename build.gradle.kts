@@ -94,9 +94,9 @@ subprojects {
 // platform-device. Excluding only on resolvable configurations is not enough, because the
 // published runtime variant of an Android library extends releaseRuntimeClasspath.
 //
-// The coordinates come from each library module's publications, so new modules are picked up
-// automatically. It must run inside projectsEvaluated so every publication is already configured
-// before reading its artifactId.
+// The coordinates come from each library module's publications, so new modules and the artifacts
+// of each Kotlin Multiplatform target are picked up automatically. It must run inside
+// projectsEvaluated so every publication is already configured before reading its artifactId.
 gradle.projectsEvaluated {
     val localModules = libraryModules().flatMap { module ->
         module.extensions.getByType<PublishingExtension>().publications

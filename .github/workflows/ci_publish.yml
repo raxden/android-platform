@@ -177,6 +177,8 @@ jobs:
         with:
           gradle-cache-read-only: 'true'
 
+      - uses: ./.github/local-actions/konan-cache
+
       - name: Get PR info
         id: pr_info
         uses: raxden/android-github-actions/pr_info@master
@@ -238,6 +240,8 @@ jobs:
         with:
           modules: ${{ needs.computeChangedModules.outputs.modulesWithBom }}
           bom-module: ${{ env.BOM_MODULE }}
+          # Fails before the upload when a KMP module has no iOS artifacts
+          staging-check: .github/scripts/check_kmp_publication.sh
           bucket: ${{ vars.CLOUDFLARE_R2_BUCKET }}
           account-id: ${{ vars.CLOUDFLARE_R2_ACCOUNT_ID }}
           access-key-id: ${{ secrets.CLOUDFLARE_R2_ACCESS_KEY_ID }}
