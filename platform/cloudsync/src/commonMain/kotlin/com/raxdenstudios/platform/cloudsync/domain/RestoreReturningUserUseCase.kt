@@ -13,6 +13,7 @@ import com.raxdenstudios.platform.cloudsync.domain.model.CloudSyncStatus
 import com.raxdenstudios.platform.cloudsync.domain.model.CloudSyncTrigger
 import com.raxdenstudios.platform.cloudsync.domain.model.CloudUser
 import com.raxdenstudios.platform.cloudsync.domain.model.ReturningUserRestore
+import com.raxdenstudios.platform.cloudsync.domain.sync.CloudSignInHandler
 import com.raxdenstudios.platform.cloudsync.domain.sync.CloudSyncGuard
 import com.raxdenstudios.platform.cloudsync.domain.sync.CloudSyncMode
 import com.raxdenstudios.platform.cloudsync.domain.sync.CloudSyncRunner
@@ -34,6 +35,10 @@ import kotlin.time.Clock
  * closed during an earlier restore) is not asked again: it starts at [ReturningUserRestore.RESTORING], and the data may
  * be on the device by then, which also counts as restored.
  *
+ * If the cloud save was deleted from another device, choosing an account uploads the data on the device as a new one,
+ * like [SignInToCloudUseCase]. Someone signed in already is signed out instead, as in any other sync
+ * (`CloudSyncEvent.SaveDeletedElsewhere`), and it ends with [ReturningUserRestore.NOTHING_RESTORED].
+ *
  * Google may not show the sheet to a returning user (for example after they closed it several times), so keep
  * [SignInToCloudUseCase] in the app.
  *
@@ -41,7 +46,7 @@ import kotlin.time.Clock
  * that the device has data in the end, so it means nothing on a device that had it before.
  *
  * Fails like [SignInToCloudUseCase] when the user closed the sheet or the sign-in failed, also after
- * [ReturningUserRestore.RESTORING].
+ * [ReturningUserRestore.RESTORING], or when the device could not prepare its sync record, without showing the sheet.
  */
 interface RestoreReturningUserUseCase : FlowUseCase<RestoreReturningUserUseCase.Params, ReturningUserRestore> {
 
@@ -54,6 +59,7 @@ internal class RestoreReturningUserUseCaseImpl(
     private val cloudSyncStateRepository: CloudSyncStateRepository,
     private val cloudDocumentRepository: CloudDocumentRepository,
     private val cloudSyncRunner: CloudSyncRunner,
+    private val cloudSignInHandler: CloudSignInHandler,
     private val clock: Clock,
 ) : RestoreReturningUserUseCase {
 
@@ -62,7 +68,7 @@ internal class RestoreReturningUserUseCaseImpl(
     ): Flow<Answer<ReturningUserRestore, Failure>> = channelFlow {
         if (cloudSyncGuard.signedInUser() is Answer.Success) {
             send(Answer.Success(ReturningUserRestore.RESTORING))
-            restore()
+            sendResult(sync())
         } else {
             signInAndRestore()
         }
@@ -79,20 +85,22 @@ internal class RestoreReturningUserUseCaseImpl(
 
             is Answer.Success -> {
                 send(Answer.Success(ReturningUserRestore.SIGNED_IN))
-                restore()
+                sendResult(cloudSignInHandler.runFirstSync())
             }
         }
     }
 
-    private suspend fun ProducerScope<Answer<ReturningUserRestore, Failure>>.restore() {
-        sync()
-        send(Answer.Success(getResult()))
+    private suspend fun ProducerScope<Answer<ReturningUserRestore, Failure>>.sendResult(
+        sync: Answer<*, Failure>,
+    ) {
+        send(Answer.Success(getResult(sync)))
     }
 
     private suspend fun signIn(
         onAccountSelected: () -> Unit,
-    ): Answer<CloudUser, Failure> = cloudSyncGuard.checkEnabled()
-        .coFlatMap { cloudAccountRepository.signInReturning(onAccountSelected) }
+    ): Answer<CloudUser, Failure> = cloudSignInHandler.signIn {
+        cloudAccountRepository.signInReturning(onAccountSelected)
+    }
 
     /** The failures that come before the sheet are not errors: there was nothing to offer. */
     private fun toNotSignedIn(
@@ -108,16 +116,31 @@ internal class RestoreReturningUserUseCaseImpl(
         this is CloudSyncFailure.AccountUnavailable ||
         this is Failure.ResourceNotFound
 
-    /** Read from the device and not from the sync, which restores nothing when an earlier one already did. */
-    private suspend fun getResult(): ReturningUserRestore =
-        if (hasContent()) ReturningUserRestore.RESTORED else ReturningUserRestore.NOTHING_RESTORED
+    /**
+     * Read from the device and not from the sync, which restores nothing when an earlier one already did. But when the
+     * cloud save was deleted from another device, or the account was signed out meanwhile, the data that stays on the
+     * device was not restored.
+     */
+    private suspend fun getResult(
+        sync: Answer<*, Failure>,
+    ): ReturningUserRestore = if (!sync.isSignedOut() && hasContent()) {
+        ReturningUserRestore.RESTORED
+    } else {
+        ReturningUserRestore.NOTHING_RESTORED
+    }
+
+    private fun Answer<*, Failure>.isSignedOut(): Boolean = this is Answer.Failure &&
+        (value is CloudSyncFailure.SaveDeletedElsewhere || value is CloudSyncFailure.NotSignedIn)
 
     private suspend fun hasContent(): Boolean = cloudSyncStateRepository.getAppVersion()
         .coFlatMap { appVersion -> cloudDocumentRepository.export(appVersion, clock.now().toEpochMilliseconds()) }
         .then { document -> document.summary.hasContent }
         .getValueOrDefault(false)
 
-    /** The session is read again under the lock, as in [SignInToCloudUseCase]. */
+    /**
+     * For someone signed in already, who chose nothing now: it keeps the version, so a cloud save deleted from another
+     * device signs out as in any other sync. The session is read again under the lock, as in [CloudSignInHandler].
+     */
     private suspend fun sync(): Answer<CloudSyncOutcome, Failure> = cloudSyncStateRepository.withSyncLock {
         cloudSyncGuard.signedInUser().coFlatMap { user ->
             cloudSyncStateRepository.setStatus(CloudSyncStatus.Idle)

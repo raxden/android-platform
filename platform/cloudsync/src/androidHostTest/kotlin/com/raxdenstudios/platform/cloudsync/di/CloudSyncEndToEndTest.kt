@@ -24,6 +24,7 @@ import com.raxdenstudios.platform.cloudsync.document.CloudDocumentStore
 import com.raxdenstudios.platform.cloudsync.domain.ObserveCloudAccountUseCase
 import com.raxdenstudios.platform.cloudsync.domain.ObserveCloudSyncEventsUseCase
 import com.raxdenstudios.platform.cloudsync.domain.ResolveCloudSyncDecisionUseCase
+import com.raxdenstudios.platform.cloudsync.domain.RestoreReturningUserUseCase
 import com.raxdenstudios.platform.cloudsync.domain.SignInToCloudUseCase
 import com.raxdenstudios.platform.cloudsync.domain.SyncCloudSaveUseCase
 import com.raxdenstudios.platform.cloudsync.domain.model.CloudAccount
@@ -34,6 +35,7 @@ import com.raxdenstudios.platform.cloudsync.domain.model.CloudSyncEvent
 import com.raxdenstudios.platform.cloudsync.domain.model.CloudSyncFailure
 import com.raxdenstudios.platform.cloudsync.domain.model.CloudSyncState
 import com.raxdenstudios.platform.cloudsync.domain.model.CloudSyncTrigger
+import com.raxdenstudios.platform.cloudsync.domain.model.ReturningUserRestore
 import com.raxdenstudios.platform.cloudsync.testutil.FakeCloudDocument
 import com.raxdenstudios.platform.cloudsync.testutil.FakeCloudDocumentStore
 import com.raxdenstudios.platform.core.domain.model.Failure
@@ -43,6 +45,7 @@ import io.mockk.mockk
 import kotlinx.coroutines.flow.MutableStateFlow
 import kotlinx.coroutines.flow.first
 import kotlinx.coroutines.flow.map
+import kotlinx.coroutines.flow.toList
 import kotlinx.coroutines.test.runTest
 import okhttp3.mockwebserver.MockResponse
 import okhttp3.mockwebserver.MockWebServer
@@ -213,6 +216,74 @@ internal class CloudSyncEndToEndTest {
     }
 
     @Test
+    fun `Given the save was deleted while signed out When a returning user signs in Then it is uploaded as new`() =
+        runTest {
+            syncAndSignOut()
+            server.enqueue(noSave())
+            server.enqueue(MockResponse().setBody("""{"version":1,"updatedAt":6}"""))
+
+            val steps = restoreReturningUser()
+
+            val expected = listOf(
+                ReturningUserRestore.RESTORING,
+                ReturningUserRestore.SIGNED_IN,
+                ReturningUserRestore.RESTORED,
+            )
+            assertEquals(expected.map { step -> Answer.Success(step) }, steps)
+            assertUploadedAsNew()
+        }
+
+    @Test
+    fun `Given the sync of a returning user fails When a later one finds no save Then it is uploaded as a new one`() =
+        runTest {
+            syncAndSignOut()
+            server.enqueue(MockResponse().setResponseCode(503))
+            restoreReturningUser()
+            server.enqueue(noSave())
+            server.enqueue(MockResponse().setBody("""{"version":1,"updatedAt":6}"""))
+
+            sync(CloudSyncTrigger.APP_OPEN)
+
+            assertUploadedAsNew()
+        }
+
+    @Test
+    fun `Given the save was deleted elsewhere When a signed-in user is restored Then nothing is restored`() = runTest {
+        server.enqueue(noSave())
+        server.enqueue(MockResponse().setBody("""{"version":1,"updatedAt":5}"""))
+        sync()
+        server.enqueue(noSave())
+
+        koinApplication.koin.get<ObserveCloudSyncEventsUseCase>()
+            .invoke(ObserveCloudSyncEventsUseCase.Params)
+            .test {
+                val steps = restoreReturningUser()
+
+                val expected = listOf(ReturningUserRestore.RESTORING, ReturningUserRestore.NOTHING_RESTORED)
+                assertEquals(expected.map { step -> Answer.Success(step) }, steps)
+                assertEquals(Answer.Success(CloudSyncEvent.SaveDeletedElsewhere), awaitItem())
+                expectNoEvents()
+            }
+        assertEquals(AuthSession.SignedOut, session.value)
+        assertEquals(3, server.requestCount)
+        assertEquals(setOf("local"), store.notes)
+    }
+
+    @Test
+    fun `Given a new install When a returning user is restored Then the store keeps the synced document`() = runTest {
+        store.notes = emptySet()
+        session.value = AuthSession.SignedOut
+        server.enqueue(cloudSave("1|cloud"))
+
+        val steps = restoreReturningUser()
+
+        assertEquals(Answer.Success(ReturningUserRestore.RESTORED), steps.last())
+        assertEquals(setOf("cloud"), store.notes)
+        assertEquals(listOf(setOf("cloud")), store.synced.map { document -> (document as FakeCloudDocument).notes })
+        assertEquals(1, server.requestCount)
+    }
+
+    @Test
     fun `Given the save still exists When the user signs in again Then both merge without a question`() = runTest {
         syncAndSignOut()
         server.enqueue(cloudSave("1|cloud"))
@@ -330,6 +401,10 @@ internal class CloudSyncEndToEndTest {
     ) = koinApplication.koin.get<SyncCloudSaveUseCase>().invoke(SyncCloudSaveUseCase.Params(trigger))
 
     private suspend fun signIn() = koinApplication.koin.get<SignInToCloudUseCase>().invoke(SignInToCloudUseCase.Params)
+
+    private suspend fun restoreReturningUser() = koinApplication.koin.get<RestoreReturningUserUseCase>()
+        .invoke(RestoreReturningUserUseCase.Params)
+        .toList()
 
     /** A device that synced (version 1) and whose user signed out. */
     private suspend fun syncAndSignOut() {

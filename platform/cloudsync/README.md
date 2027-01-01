@@ -233,7 +233,9 @@ scopeProvider.default.launch {
 }
 ```
 
-This never happens when the user signs in. `SignInToCloudUseCase` forgets the version that the device had, so if the cloud save is gone, the data is uploaded as a new one at the first try. It is the same if that first sync fails and a later one tries again, or if it asks the user a question first. If the cloud save still exists, it is merged as always, without an extra question. If the version cannot be forgotten (the disk is full, for example), the sign-in fails before the picker opens. If the account was already signed in, the first sync ends as failed.
+This never happens when the user chooses an account to sign in, with `SignInToCloudUseCase` or in the sheet of `RestoreReturningUserUseCase`. They forget the version that the device had, so if the cloud save is gone, the data is uploaded as a new one at the first try. It is the same if that first sync fails and a later one tries again, or if it asks the user a question first. If the cloud save still exists, it is merged as always, without an extra question. If the version cannot be forgotten (the disk is full, for example), the sign-in fails before the picker or the sheet opens. If the account was already signed in, `SignInToCloudUseCase` ends its first sync as failed.
+
+`RestoreReturningUserUseCase` does not ask a user who is already signed in, so the rule of this section applies: if the cloud save was deleted, the device signs out, the event is published, and the last value is `NOTHING_RESTORED`, also when the device has data.
 
 ### Questions to the user
 
@@ -271,9 +273,9 @@ The state is `CloudSyncState.NeedsDecision(decision)`, and automatic syncs wait.
 
 The module has no texts, no screens and no analytics. The library binds only its own types in Koin.
 
-### Update from 1.1
+### Update from 1.2
 
-Two sealed types have new members. A `when` that lists all the members, without `else`, needs a new branch to compile:
+In 1.3, two sealed types have new members. A `when` that lists all the members, without `else`, needs a new branch to compile:
 
 | Type | New branch | What to do |
 |---|---|---|

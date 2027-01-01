@@ -11,6 +11,7 @@ import com.raxdenstudios.platform.cloudsync.domain.model.CloudSyncStatus
 import com.raxdenstudios.platform.cloudsync.domain.model.CloudSyncTrigger
 import com.raxdenstudios.platform.cloudsync.domain.model.CloudUser
 import com.raxdenstudios.platform.cloudsync.domain.model.CloudUserId
+import com.raxdenstudios.platform.cloudsync.domain.sync.CloudSignInHandler
 import com.raxdenstudios.platform.cloudsync.domain.sync.CloudSyncGuard
 import com.raxdenstudios.platform.cloudsync.domain.sync.CloudSyncMode
 import com.raxdenstudios.platform.cloudsync.domain.sync.CloudSyncRunner
@@ -36,6 +37,7 @@ internal class CloudAccountUseCasesTest {
     private val remote = FakeRemoteCloudSaveRepository()
     private val state = FakeCloudSyncStateRepository(record = CloudSyncFixtures.record)
     private val runner: CloudSyncRunner = mockk()
+    private val cloudSignInHandler = CloudSignInHandler(guard, cloudAccountRepository, state, runner)
     private val deletedCloudSaveHandler = DeletedCloudSaveHandler(cloudAccountRepository, state)
 
     @Before
@@ -51,7 +53,7 @@ internal class CloudAccountUseCasesTest {
 
     @Test
     fun `Given the user signs in When it succeeds Then the first sync runs`() = runTest {
-        val useCase = SignInToCloudUseCaseImpl(guard, cloudAccountRepository, state, runner)
+        val useCase = SignInToCloudUseCaseImpl(cloudAccountRepository, cloudSignInHandler)
 
         val result = useCase(SignInToCloudUseCase.Params)
 
@@ -69,7 +71,7 @@ internal class CloudAccountUseCasesTest {
                 Answer.Success(CloudSyncFixtures.outcome)
             }
 
-            SignInToCloudUseCaseImpl(guard, cloudAccountRepository, state, runner)(SignInToCloudUseCase.Params)
+            SignInToCloudUseCaseImpl(cloudAccountRepository, cloudSignInHandler)(SignInToCloudUseCase.Params)
 
             assertEquals(CloudSyncFixtures.record.copy(version = null), recordSeen)
         }
@@ -83,7 +85,7 @@ internal class CloudAccountUseCasesTest {
             Answer.Success(user)
         }
 
-        SignInToCloudUseCaseImpl(guard, cloudAccountRepository, state, runner)(SignInToCloudUseCase.Params)
+        SignInToCloudUseCaseImpl(cloudAccountRepository, cloudSignInHandler)(SignInToCloudUseCase.Params)
 
         assertEquals(CloudSyncFixtures.record.copy(version = null), recordSeen)
     }
@@ -93,7 +95,7 @@ internal class CloudAccountUseCasesTest {
         coEvery { cloudAccountRepository.getSession() } returns Answer.Success(CloudSession.SignedIn(user))
         coEvery { cloudAccountRepository.signIn() } returns Answer.Failure(AuthFailure.Cancelled("closed"))
 
-        SignInToCloudUseCaseImpl(guard, cloudAccountRepository, state, runner)(SignInToCloudUseCase.Params)
+        SignInToCloudUseCaseImpl(cloudAccountRepository, cloudSignInHandler)(SignInToCloudUseCase.Params)
 
         assertEquals(CloudSyncFixtures.record, state.record)
     }
@@ -104,7 +106,7 @@ internal class CloudAccountUseCasesTest {
             val failure = Failure.Unknown("disk full")
             state.recordFailure = { failure }
 
-            val result = SignInToCloudUseCaseImpl(guard, cloudAccountRepository, state, runner)(
+            val result = SignInToCloudUseCaseImpl(cloudAccountRepository, cloudSignInHandler)(
                 SignInToCloudUseCase.Params,
             )
 
@@ -119,7 +121,7 @@ internal class CloudAccountUseCasesTest {
             val failure = Failure.Unknown("disk full")
             state.recordFailure = { writes -> failure.takeIf { writes == 1 } }
 
-            val result = SignInToCloudUseCaseImpl(guard, cloudAccountRepository, state, runner)(
+            val result = SignInToCloudUseCaseImpl(cloudAccountRepository, cloudSignInHandler)(
                 SignInToCloudUseCase.Params,
             )
 
@@ -131,7 +133,7 @@ internal class CloudAccountUseCasesTest {
     @Test
     fun `Given the user closes the picker When signing in Then it fails and nothing syncs`() = runTest {
         coEvery { cloudAccountRepository.signIn() } returns Answer.Failure(AuthFailure.Cancelled("closed"))
-        val useCase = SignInToCloudUseCaseImpl(guard, cloudAccountRepository, state, runner)
+        val useCase = SignInToCloudUseCaseImpl(cloudAccountRepository, cloudSignInHandler)
 
         val result = useCase(SignInToCloudUseCase.Params)
 
@@ -142,7 +144,7 @@ internal class CloudAccountUseCasesTest {
     @Test
     fun `Given the cloud save is off When signing in Then the picker is not shown`() = runTest {
         coEvery { guard.checkEnabled() } returns Answer.Failure(CloudSyncFailure.Disabled("off"))
-        val useCase = SignInToCloudUseCaseImpl(guard, cloudAccountRepository, state, runner)
+        val useCase = SignInToCloudUseCaseImpl(cloudAccountRepository, cloudSignInHandler)
 
         useCase(SignInToCloudUseCase.Params)
 

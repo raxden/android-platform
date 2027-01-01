@@ -19,7 +19,9 @@ enum class ReturningUserRestore {
 
     /**
      * There is nothing on the device: the cloud is empty or could not be read. The last one. The server may also have
-     * rejected the account, which signs it out: `ObserveCloudAccountUseCase` tells if it is still signed in.
+     * rejected the account, which signs it out: `ObserveCloudAccountUseCase` tells if it is still signed in. It is also
+     * the last one when the cloud save was deleted from another device, which signs out too, even if the device has
+     * data: that data stays, but it was not restored.
      */
     NOTHING_RESTORED,
 }
