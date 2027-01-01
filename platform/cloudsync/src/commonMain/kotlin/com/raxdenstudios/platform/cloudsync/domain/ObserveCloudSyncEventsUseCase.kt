@@ -10,7 +10,8 @@ import kotlinx.coroutines.flow.map
 
 /**
  * Every [CloudSyncEvent] from now on (sync completed or failed, cloud save restored, a decision shown or made, a merge
- * anomaly), each once, whoever started the sync. None is replayed to a late collector. Never fails.
+ * anomaly, the cloud save deleted from another device), each once, whoever started the sync. None is
+ * replayed to a late collector. Never fails.
  */
 interface ObserveCloudSyncEventsUseCase : FlowUseCase<ObserveCloudSyncEventsUseCase.Params, CloudSyncEvent> {
 

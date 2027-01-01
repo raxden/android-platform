@@ -17,8 +17,11 @@ import io.mockk.coEvery
 import io.mockk.coVerify
 import io.mockk.mockk
 import kotlinx.coroutines.CancellationException
+import kotlinx.coroutines.Job
+import kotlinx.coroutines.launch
 import kotlinx.coroutines.runBlocking
 import kotlinx.coroutines.test.runTest
+import kotlinx.coroutines.yield
 import org.junit.Assert.assertEquals
 import org.junit.Assert.assertThrows
 import org.junit.Assert.assertTrue
@@ -37,6 +40,7 @@ internal class CloudSyncRunnerTest {
         cloudSyncEngine = engine,
         cloudSyncStateRepository = state,
         cloudAccountRepository = cloudAccountRepository,
+        deletedCloudSaveHandler = DeletedCloudSaveHandler(cloudAccountRepository, state),
     )
 
     @Before
@@ -174,6 +178,117 @@ internal class CloudSyncRunnerTest {
     }
 
     @Test
+    fun `Given the save was deleted elsewhere When it runs Then the device signs out and forgets the version`() =
+        runTest {
+            state.recordState.value = CloudSyncFixtures.record.copy(isDirty = true)
+            val failure = CloudSyncFailure.SaveDeletedElsewhere("gone")
+            coEvery { engine.run(any(), any()) } returns Answer.Failure(failure)
+
+            val result = runner.run(ACCOUNT, CloudSyncTrigger.APP_OPEN, CloudSyncMode.AUTOMATIC)
+
+            assertEquals(Answer.Failure(failure), result)
+            coVerify(exactly = 1) { cloudAccountRepository.signOut() }
+            assertEquals(
+                CloudSyncFixtures.record.copy(version = null, lastSyncedAtMillis = null, isDirty = true),
+                state.record,
+            )
+            assertEquals(1, state.cancelledUploads)
+            assertEquals(0, state.scheduledUploads)
+            assertEquals(emptyList<Duration>(), state.delayedUploads)
+            assertEquals(CloudSyncStatus.Idle, state.status)
+            assertEquals(listOf<CloudSyncEvent>(CloudSyncEvent.SaveDeletedElsewhere), state.events)
+        }
+
+    /** Cancelling the unique work from the background upload cancels the very coroutine that runs this. */
+    @Test
+    fun `Given the save was deleted elsewhere When the sync is cancelled meanwhile Then the sign-out is completed`() =
+        runTest {
+            state.recordState.value = CloudSyncFixtures.record
+            coEvery { engine.run(any(), any()) } returns
+                Answer.Failure(CloudSyncFailure.SaveDeletedElsewhere("gone"))
+            coEvery { cloudAccountRepository.signOut() } coAnswers {
+                currentTestJob?.cancel()
+                yield()
+                Answer.Success(Unit)
+            }
+
+            currentTestJob = launch { runner.run(ACCOUNT, CloudSyncTrigger.BACKGROUND, CloudSyncMode.AUTOMATIC) }
+            currentTestJob?.join()
+
+            assertEquals(null, state.record.version)
+            assertEquals(1, state.cancelledUploads)
+            assertEquals(CloudSyncStatus.Idle, state.status)
+            assertEquals(listOf<CloudSyncEvent>(CloudSyncEvent.SaveDeletedElsewhere), state.events)
+        }
+
+    @Test
+    fun `Given the save was deleted elsewhere When the sign-out fails Then the version stays to find it again`() =
+        runTest {
+            state.recordState.value = CloudSyncFixtures.record
+            coEvery { engine.run(any(), any()) } returns
+                Answer.Failure(CloudSyncFailure.SaveDeletedElsewhere("gone"))
+            coEvery { cloudAccountRepository.signOut() } returns Answer.Failure(Failure.Unknown("boom"))
+
+            val result = runner.run(ACCOUNT, CloudSyncTrigger.APP_OPEN, CloudSyncMode.AUTOMATIC)
+
+            assertEquals(Answer.Failure(Failure.Unknown("boom")), result)
+            assertEquals(CloudSyncFixtures.record, state.record)
+            assertEquals(CloudSyncStatus.Failed(CloudSyncErrorReason.MERGE_ERROR), state.status)
+            assertEquals(
+                listOf<CloudSyncEvent>(
+                    CloudSyncEvent.Failed(CloudSyncTrigger.APP_OPEN, CloudSyncErrorReason.MERGE_ERROR),
+                ),
+                state.events,
+            )
+            assertEquals(0, state.scheduledUploads)
+            assertEquals(0, state.cancelledUploads)
+        }
+
+    @Test
+    fun `Given the save was deleted elsewhere When only the record cannot be written Then the event is published`() =
+        runTest {
+            state.recordState.value = CloudSyncFixtures.record
+            state.recordFailure = { Failure.Unknown("disk full") }
+            coEvery { engine.run(any(), any()) } returns
+                Answer.Failure(CloudSyncFailure.SaveDeletedElsewhere("gone"))
+
+            runner.run(ACCOUNT, CloudSyncTrigger.APP_OPEN, CloudSyncMode.AUTOMATIC)
+
+            coVerify(exactly = 1) { cloudAccountRepository.signOut() }
+            assertEquals(CloudSyncStatus.Idle, state.status)
+            assertEquals(listOf<CloudSyncEvent>(CloudSyncEvent.SaveDeletedElsewhere), state.events)
+        }
+
+    @Test
+    fun `Given a clean record When the synced document is not kept Then it ends dirty and a retry is scheduled`() =
+        runTest {
+            state.recordState.value = CloudSyncFixtures.record
+            coEvery { engine.run(any(), any()) } returns
+                Answer.Failure(CloudSyncFailure.SyncedDocumentNotKept(Failure.Unknown("disk full")))
+
+            listOf(CloudSyncTrigger.SIGN_IN, CloudSyncTrigger.APP_OPEN).forEachIndexed { index, trigger ->
+                state.recordState.value = CloudSyncFixtures.record
+
+                runner.run(ACCOUNT, trigger, CloudSyncMode.AUTOMATIC)
+
+                assertEquals(true, state.record.isDirty)
+                assertEquals(index + 1, state.scheduledUploads)
+            }
+        }
+
+    @Test
+    fun `Given the synced document is not kept When the background upload fails Then it schedules no other`() =
+        runTest {
+            coEvery { engine.run(any(), any()) } returns
+                Answer.Failure(CloudSyncFailure.SyncedDocumentNotKept(Failure.Unknown("disk full")))
+
+            runner.run(ACCOUNT, CloudSyncTrigger.BACKGROUND, CloudSyncMode.AUTOMATIC)
+
+            assertEquals(true, state.record.isDirty)
+            assertEquals(0, state.scheduledUploads)
+        }
+
+    @Test
     fun `Given the sync is cancelled When it runs Then the status goes back to what it was`() = runTest {
         val decision = CloudSyncStatus.NeedsDecision(CloudSyncFixtures.firstSync)
         state.statusState.value = decision
@@ -198,6 +313,8 @@ internal class CloudSyncRunnerTest {
 
         assertEquals(CloudSyncStatus.Idle, state.status)
     }
+
+    private var currentTestJob: Job? = null
 
     private companion object {
         val ACCOUNT = CloudUserId("uid-1")

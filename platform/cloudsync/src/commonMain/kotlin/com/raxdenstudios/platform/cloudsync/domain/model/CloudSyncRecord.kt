@@ -7,7 +7,9 @@ import com.raxdenstudios.platform.cloudsync.domain.model.CloudUserId
  *
  * @property ownerUid The account the data on the device belongs to: set by the first sync with an account, kept after a
  * sign-out, cleared when the account is deleted. `null` while the data was never synced.
- * @property version The cloud version last read or written, `null` before the first sync.
+ * @property version The cloud version last read or written. `null` before the first sync, after the cloud save is
+ * deleted, and from a sign-in until its first sync is recorded. With a version, a missing cloud save was deleted from
+ * another device.
  * @property lastSyncedAtMillis When the last sync ended well (epoch millis).
  * @property isDirty The data on the device changed since the last sync ended well, or a sync failed and must run again.
  */

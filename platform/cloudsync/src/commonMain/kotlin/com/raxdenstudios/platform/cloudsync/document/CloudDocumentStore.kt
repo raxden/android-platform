@@ -12,9 +12,9 @@ import com.raxdenstudios.platform.core.domain.model.Failure
  * the same way: it becomes `CloudSyncFailure.MalformedPayload` in [decode] and `Failure.Unknown` in the rest. Never
  * swallow a `CancellationException`: the library lets it through, so the sync can be cancelled.
  *
- * **Threads.** [encode] and [decode] are called on `DispatcherProvider.default`. [export], [merge] and [replace] are
- * called on the dispatcher of whoever started the sync, which can be the main thread: change to another one to use the
- * disk.
+ * **Threads.** [encode] and [decode] are called on `DispatcherProvider.default`. The other functions
+ * are called on the dispatcher of whoever started the sync, which can be the main thread: change to another one to use
+ * the disk.
  *
  * ## Usage
  *
@@ -41,6 +41,19 @@ interface CloudDocumentStore {
     suspend fun export(
         stamp: CloudDocumentStamp,
     ): Answer<CloudDocument, Failure>
+
+    /**
+     * The data on the device now, signed with [stamp], to upload in place of [cloud]: the user chose the device
+     * (`CloudSyncChoice.USE_DEVICE`). It writes nothing. By default it is [export].
+     *
+     * Override it if the document has an id of its cloud save, and keep the id of [cloud]. It is still the same save,
+     * so the other devices compare with the document they kept and also remove what this one does not have. With a new
+     * id they would add both sides, and everything would come back.
+     */
+    suspend fun exportOver(
+        cloud: CloudDocument,
+        stamp: CloudDocumentStamp,
+    ): Answer<CloudDocument, Failure> = export(stamp)
 
     /**
      * Merges [document], read from the cloud, into the data on the device and returns the result as it was written,
@@ -75,6 +88,31 @@ interface CloudDocumentStore {
     suspend fun decode(
         bytes: ByteArray,
     ): Answer<CloudDocument, Failure>
+
+    /**
+     * The cloud holds [document]: the server accepted its upload, or it already had the same content. Keep it if the
+     * app needs the last document that the device and the cloud had in common, for example for a three-way merge. It
+     * does nothing by default.
+     *
+     * [document] is the one that was uploaded (from [export], [exportOver], [merge] or [replace]), or the result of
+     * [merge] or [replace] when nothing had to be uploaded. The data on the device may have changed since then. It is
+     * not called when the sync fails, stops to ask the user or finds a cloud save of a newer format, nor when a cloud
+     * save is deleted.
+     *
+     * The cloud save can also be deleted and created again while this device does not sync, or the user can move to
+     * another account. Then the kept document belongs to another save, and what the new one does not have would look
+     * deleted. So an app that compares with the kept document must put a random id in its own document, created with
+     * each new save and never changed, and must ignore the kept document when its id is not the one of the document
+     * that [merge] receives. The README shows how.
+     *
+     * It is called before the library records the sync. A failure ends the sync with
+     * `CloudSyncFailure.SyncedDocumentNotKept`, although the cloud already holds [document]: the changes stay pending
+     * and a background sync, tried a limited number of times, calls it again. Keeping the same document twice must
+     * change nothing.
+     */
+    suspend fun onSynced(
+        document: CloudDocument,
+    ): Answer<Unit, Failure> = Answer.Success(Unit)
 }
 
 /**

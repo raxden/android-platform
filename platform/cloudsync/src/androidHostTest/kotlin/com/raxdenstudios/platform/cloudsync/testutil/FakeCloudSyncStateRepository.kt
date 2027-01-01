@@ -38,6 +38,10 @@ internal class FakeCloudSyncStateRepository(
     var lockDepth = 0
     var generation = 0L
 
+    /** When it returns a failure, the record is not written. Called with the number of writes so far. */
+    var recordFailure: (Int) -> Failure? = { null }
+    private var recordWrites = 0
+
     val record: CloudSyncRecord
         get() = recordState.value
 
@@ -52,6 +56,7 @@ internal class FakeCloudSyncStateRepository(
     override suspend fun updateRecord(
         transform: (CloudSyncRecord) -> CloudSyncRecord,
     ): Answer<CloudSyncRecord, Failure> {
+        recordFailure(recordWrites++)?.let { failure -> return Answer.Failure(failure) }
         recordState.value = transform(recordState.value)
         return Answer.Success(recordState.value)
     }

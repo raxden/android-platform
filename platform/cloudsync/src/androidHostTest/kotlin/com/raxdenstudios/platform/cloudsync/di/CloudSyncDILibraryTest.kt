@@ -40,9 +40,11 @@ import com.raxdenstudios.platform.cloudsync.domain.ScheduleCloudSaveUploadUseCas
 import com.raxdenstudios.platform.cloudsync.domain.SignInToCloudUseCase
 import com.raxdenstudios.platform.cloudsync.domain.SignOutOfCloudUseCase
 import com.raxdenstudios.platform.cloudsync.domain.SyncCloudSaveUseCase
+import com.raxdenstudios.platform.cloudsync.domain.sync.CloudSignInHandler
 import com.raxdenstudios.platform.cloudsync.domain.sync.CloudSyncEngine
 import com.raxdenstudios.platform.cloudsync.domain.sync.CloudSyncGuard
 import com.raxdenstudios.platform.cloudsync.domain.sync.CloudSyncRunner
+import com.raxdenstudios.platform.cloudsync.domain.sync.DeletedCloudSaveHandler
 import io.mockk.mockk
 import kotlinx.coroutines.ExperimentalCoroutinesApi
 import kotlinx.coroutines.test.UnconfinedTestDispatcher
@@ -178,6 +180,8 @@ internal class CloudSyncDILibraryTest {
             CloudSyncGuard::class,
             CloudSyncEngine::class,
             CloudSyncRunner::class,
+            CloudSignInHandler::class,
+            DeletedCloudSaveHandler::class,
             IsCloudSaveEnabledUseCase::class,
             ObserveCloudAccountUseCase::class,
             ObserveCloudSyncEventsUseCase::class,

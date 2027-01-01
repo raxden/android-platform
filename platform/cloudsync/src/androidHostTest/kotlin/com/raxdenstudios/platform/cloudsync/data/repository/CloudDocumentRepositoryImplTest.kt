@@ -51,6 +51,34 @@ internal class CloudDocumentRepositoryImplTest {
     }
 
     @Test
+    fun `Given a synced document When the store is told Then it gets that document and its failure is returned`() =
+        runTest {
+            val document = FakeCloudDocument(notes = setOf("a"))
+            val failure = Failure.Unknown("disk")
+            val failing = createRepository(
+                object : CloudDocumentStore by store {
+                    override suspend fun onSynced(
+                        document: CloudDocument,
+                    ): Answer<Unit, Failure> = Answer.Failure(failure)
+                },
+            )
+
+            assertEquals(Answer.Success(Unit), repository.onSynced(document))
+            assertEquals(listOf<CloudDocument>(document), store.synced)
+            assertEquals(Answer.Failure(failure), failing.onSynced(document))
+        }
+
+    @Test
+    fun `Given a store without save ids When exporting over the cloud Then it is a plain export`() = runTest {
+        val cloud = FakeCloudDocument(notes = setOf("cloud"))
+
+        val result = repository.exportOver(cloud, appVersion = "1.0.0", savedAtMillis = 1L)
+
+        assertEquals(repository.export(appVersion = "1.0.0", savedAtMillis = 1L), result)
+        assertEquals(setOf("local"), store.notes)
+    }
+
+    @Test
     fun `Given the device id cannot be read When merging Then it fails and the store is not called`() = runTest {
         deviceId = Answer.Failure(Failure.Unknown("disk"))
 
@@ -140,8 +168,10 @@ internal class CloudDocumentRepositoryImplTest {
         val results = listOf(
             repository.encode(document),
             repository.export(appVersion = "1.0.0", savedAtMillis = 1L),
+            repository.exportOver(document, appVersion = "1.0.0", savedAtMillis = 1L),
             repository.merge(document, appVersion = "1.0.0", savedAtMillis = 1L),
             repository.replace(document, appVersion = "1.0.0", savedAtMillis = 1L),
+            repository.onSynced(document),
         )
 
         results.forEach { result -> assertTrue((result as Answer.Failure).value is Failure.Unknown) }
@@ -155,8 +185,10 @@ internal class CloudDocumentRepositoryImplTest {
             { repository.encode(document) },
             { repository.decode(GzipCloudSaveCompressor().compress(byteArrayOf(1))) },
             { repository.export(appVersion = "1.0.0", savedAtMillis = 1L) },
+            { repository.exportOver(document, appVersion = "1.0.0", savedAtMillis = 1L) },
             { repository.merge(document, appVersion = "1.0.0", savedAtMillis = 1L) },
             { repository.replace(document, appVersion = "1.0.0", savedAtMillis = 1L) },
+            { repository.onSynced(document) },
         )
 
         calls.forEach { call ->
@@ -169,10 +201,12 @@ internal class CloudDocumentRepositoryImplTest {
         error: Throwable,
     ): CloudDocumentStore = mockk {
         coEvery { export(any()) } throws error
+        coEvery { exportOver(any(), any()) } throws error
         coEvery { merge(any(), any()) } throws error
         coEvery { replace(any(), any()) } throws error
         coEvery { encode(any()) } throws error
         coEvery { decode(any()) } throws error
+        coEvery { onSynced(any()) } throws error
     }
 
     private fun createRepository(

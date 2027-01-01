@@ -27,9 +27,11 @@ import com.raxdenstudios.platform.cloudsync.domain.SignOutOfCloudUseCase
 import com.raxdenstudios.platform.cloudsync.domain.SignOutOfCloudUseCaseImpl
 import com.raxdenstudios.platform.cloudsync.domain.SyncCloudSaveUseCase
 import com.raxdenstudios.platform.cloudsync.domain.SyncCloudSaveUseCaseImpl
+import com.raxdenstudios.platform.cloudsync.domain.sync.CloudSignInHandler
 import com.raxdenstudios.platform.cloudsync.domain.sync.CloudSyncEngine
 import com.raxdenstudios.platform.cloudsync.domain.sync.CloudSyncGuard
 import com.raxdenstudios.platform.cloudsync.domain.sync.CloudSyncRunner
+import com.raxdenstudios.platform.cloudsync.domain.sync.DeletedCloudSaveHandler
 import com.raxdenstudios.platform.core.di.DIModule
 import org.koin.core.module.Module
 import org.koin.core.module.dsl.factoryOf
@@ -51,7 +53,9 @@ internal class CloudSyncDomainDIModule(
                 clock = config.clock,
             )
         }
+        factoryOf(::DeletedCloudSaveHandler)
         factoryOf(::CloudSyncRunner)
+        factoryOf(::CloudSignInHandler)
         factoryOf(::IsCloudSaveEnabledUseCaseImpl) bind IsCloudSaveEnabledUseCase::class
         factoryOf(::ObserveCloudAccountUseCaseImpl) bind ObserveCloudAccountUseCase::class
         factoryOf(::ObserveCloudSyncEventsUseCaseImpl) bind ObserveCloudSyncEventsUseCase::class
@@ -65,6 +69,7 @@ internal class CloudSyncDomainDIModule(
                 cloudSyncStateRepository = get(),
                 cloudDocumentRepository = get(),
                 cloudSyncRunner = get(),
+                cloudSignInHandler = get(),
                 clock = config.clock,
             )
         }

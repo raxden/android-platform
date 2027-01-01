@@ -26,6 +26,7 @@ internal object CloudSyncFailureRules {
         is CloudSyncFailure.RateLimited,
         is CloudSyncFailure.Unavailable,
         is CloudSyncFailure.ConflictRetriesExhausted,
+        is CloudSyncFailure.SyncedDocumentNotKept,
         -> true
 
         else -> false
@@ -54,7 +55,11 @@ internal object CloudSyncFailureRules {
     ): CloudSyncErrorReason = when (failure) {
         is Failure.Network.Connection -> CloudSyncErrorReason.NO_NETWORK
 
-        is Failure.Unauthorized, is CloudSyncFailure.NotSignedIn -> CloudSyncErrorReason.AUTH
+        // A cloud save deleted elsewhere also ends in a sign-out.
+        is Failure.Unauthorized,
+        is CloudSyncFailure.NotSignedIn,
+        is CloudSyncFailure.SaveDeletedElsewhere,
+        -> CloudSyncErrorReason.AUTH
 
         is CloudSyncFailure.ConflictRetriesExhausted, is CloudSyncFailure.VersionConflict ->
             CloudSyncErrorReason.CONFLICT_RETRIES

@@ -12,6 +12,7 @@ internal class FakeCloudDocumentStore(
 ) : CloudDocumentStore {
 
     val stamps = mutableListOf<CloudDocumentStamp>()
+    val synced = mutableListOf<CloudDocument>()
 
     override suspend fun export(
         stamp: CloudDocumentStamp,
@@ -50,6 +51,13 @@ internal class FakeCloudDocumentStore(
                 schemaVersion = schemaVersion.toInt(),
             ),
         )
+    }
+
+    override suspend fun onSynced(
+        document: CloudDocument,
+    ): Answer<Unit, Failure> {
+        synced += document
+        return Answer.Success(Unit)
     }
 
     private fun signed(

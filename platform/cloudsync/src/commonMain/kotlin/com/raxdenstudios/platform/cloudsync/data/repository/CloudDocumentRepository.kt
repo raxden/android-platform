@@ -26,6 +26,13 @@ internal interface CloudDocumentRepository {
         savedAtMillis: Long,
     ): Answer<CloudDocument, Failure>
 
+    /** The data on the device, to upload in place of [cloud]. */
+    suspend fun exportOver(
+        cloud: CloudDocument,
+        appVersion: String,
+        savedAtMillis: Long,
+    ): Answer<CloudDocument, Failure>
+
     suspend fun merge(
         document: CloudDocument,
         appVersion: String,
@@ -47,6 +54,11 @@ internal interface CloudDocumentRepository {
     suspend fun decode(
         payload: ByteArray,
     ): Answer<CloudDocument, Failure>
+
+    /** Tells the store that the cloud holds [document]. */
+    suspend fun onSynced(
+        document: CloudDocument,
+    ): Answer<Unit, Failure>
 }
 
 internal class CloudDocumentRepositoryImpl(
@@ -61,6 +73,13 @@ internal class CloudDocumentRepositoryImpl(
         savedAtMillis: Long,
     ): Answer<CloudDocument, Failure> = stamp(appVersion, savedAtMillis)
         .coFlatMap { stamp -> guarded("Error exporting the data") { cloudDocumentStore.export(stamp) } }
+
+    override suspend fun exportOver(
+        cloud: CloudDocument,
+        appVersion: String,
+        savedAtMillis: Long,
+    ): Answer<CloudDocument, Failure> = stamp(appVersion, savedAtMillis)
+        .coFlatMap { stamp -> guarded("Error exporting the data") { cloudDocumentStore.exportOver(cloud, stamp) } }
 
     override suspend fun merge(
         document: CloudDocument,
@@ -93,6 +112,10 @@ internal class CloudDocumentRepositoryImpl(
             )
         }
     }
+
+    override suspend fun onSynced(
+        document: CloudDocument,
+    ): Answer<Unit, Failure> = guarded("Error keeping the synced document") { cloudDocumentStore.onSynced(document) }
 
     private suspend fun <T> guarded(
         message: String,

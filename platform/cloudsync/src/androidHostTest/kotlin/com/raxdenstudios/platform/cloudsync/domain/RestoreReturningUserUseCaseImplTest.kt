@@ -5,11 +5,14 @@ import com.raxdenstudios.commons.core.Answer
 import com.raxdenstudios.platform.auth.domain.model.AuthFailure
 import com.raxdenstudios.platform.cloudsync.data.repository.CloudAccountRepository
 import com.raxdenstudios.platform.cloudsync.data.repository.CloudDocumentRepository
+import com.raxdenstudios.platform.cloudsync.domain.model.CloudSession
 import com.raxdenstudios.platform.cloudsync.domain.model.CloudSyncFailure
+import com.raxdenstudios.platform.cloudsync.domain.model.CloudSyncRecord
 import com.raxdenstudios.platform.cloudsync.domain.model.CloudSyncTrigger
 import com.raxdenstudios.platform.cloudsync.domain.model.CloudUser
 import com.raxdenstudios.platform.cloudsync.domain.model.CloudUserId
 import com.raxdenstudios.platform.cloudsync.domain.model.ReturningUserRestore
+import com.raxdenstudios.platform.cloudsync.domain.sync.CloudSignInHandler
 import com.raxdenstudios.platform.cloudsync.domain.sync.CloudSyncGuard
 import com.raxdenstudios.platform.cloudsync.domain.sync.CloudSyncMode
 import com.raxdenstudios.platform.cloudsync.domain.sync.CloudSyncRunner
@@ -21,6 +24,7 @@ import io.mockk.coEvery
 import io.mockk.coVerify
 import io.mockk.mockk
 import kotlinx.coroutines.CompletableDeferred
+import kotlinx.coroutines.flow.toList
 import kotlinx.coroutines.test.runTest
 import org.junit.Assert.assertEquals
 import org.junit.Before
@@ -45,6 +49,7 @@ internal class RestoreReturningUserUseCaseImplTest {
         cloudSyncStateRepository = state,
         cloudDocumentRepository = cloudDocumentRepository,
         cloudSyncRunner = runner,
+        cloudSignInHandler = CloudSignInHandler(guard, cloudAccountRepository, state, runner),
         clock = clock,
     )
 
@@ -56,12 +61,16 @@ internal class RestoreReturningUserUseCaseImplTest {
         coEvery { guard.signedInUser() } answers {
             if (isSignedIn) Answer.Success(user) else Answer.Failure(CloudSyncFailure.NotSignedIn("no"))
         }
+        coEvery { cloudAccountRepository.getSession() } answers {
+            Answer.Success(if (isSignedIn) CloudSession.SignedIn(user) else CloudSession.SignedOut)
+        }
         coEvery { cloudAccountRepository.signInReturning(any()) } coAnswers {
             firstArg<() -> Unit>().invoke()
             isSignedIn = true
             Answer.Success(user)
         }
         coEvery { runner.run(any(), any(), any()) } returns Answer.Success(CloudSyncFixtures.outcome)
+        coEvery { runner.reportFailure(any(), any()) } returns Unit
         coEvery { cloudDocumentRepository.export(any(), any()) } returns
             Answer.Success(FakeCloudDocument(notes = setOf("note")))
     }
@@ -232,6 +241,85 @@ internal class RestoreReturningUserUseCaseImplTest {
         }
         coVerify(exactly = 0) { cloudAccountRepository.signInReturning(any()) }
         coVerify(exactly = 1) { runner.run(user.uid, CloudSyncTrigger.SIGN_IN, CloudSyncMode.AUTOMATIC) }
+    }
+
+    /** The app comes back from the sheet and syncs by itself before the first sync takes the lock. */
+    @Test
+    fun `Given a device that synced before When the sheet opens Then the old version is already forgotten`() = runTest {
+        state.recordState.value = CloudSyncFixtures.record
+        var recordSeen: CloudSyncRecord? = null
+        coEvery { cloudAccountRepository.signInReturning(any()) } coAnswers {
+            recordSeen = state.record
+            isSignedIn = true
+            Answer.Success(user)
+        }
+
+        useCase(RestoreReturningUserUseCase.Params).toList()
+
+        assertEquals(CloudSyncFixtures.record.copy(version = null), recordSeen)
+    }
+
+    @Test
+    fun `Given the version cannot be forgotten When invoked Then it fails without the sheet`() = runTest {
+        val failure = Failure.Unknown("disk full")
+        state.recordFailure = { failure }
+
+        val steps = useCase(RestoreReturningUserUseCase.Params).toList()
+
+        assertEquals(listOf(Answer.Failure(failure)), steps)
+        coVerify(exactly = 0) { cloudAccountRepository.signInReturning(any()) }
+        coVerify(exactly = 0) { runner.run(any(), any(), any()) }
+    }
+
+    @Test
+    fun `Given the user is signed in already When invoked Then it syncs with the version it had`() = runTest {
+        isSignedIn = true
+        state.recordState.value = CloudSyncFixtures.record
+        var recordSeen: CloudSyncRecord? = null
+        coEvery { runner.run(any(), any(), any()) } coAnswers {
+            recordSeen = state.record
+            Answer.Success(CloudSyncFixtures.outcome)
+        }
+
+        useCase(RestoreReturningUserUseCase.Params).toList()
+
+        assertEquals(CloudSyncFixtures.record, recordSeen)
+    }
+
+    @Test
+    fun `Given a signed-in user whose save was deleted elsewhere When invoked Then nothing is restored`() = runTest {
+        isSignedIn = true
+        coEvery { runner.run(any(), any(), any()) } returns
+            Answer.Failure(CloudSyncFailure.SaveDeletedElsewhere("gone"))
+
+        val steps = useCase(RestoreReturningUserUseCase.Params).toList()
+
+        val expected = listOf(ReturningUserRestore.RESTORING, ReturningUserRestore.NOTHING_RESTORED)
+        assertEquals(expected.map { step -> Answer.Success(step) }, steps)
+    }
+
+    /** A sync that ran before took the lock, found the cloud save deleted and signed out. */
+    @Test
+    fun `Given a signed-in user signed out by another sync When it waits for it Then nothing is restored`() = runTest {
+        isSignedIn = true
+        coEvery { guard.signedInUser() } answers {
+            if (state.lockDepth > 0) Answer.Failure(CloudSyncFailure.NotSignedIn("gone")) else Answer.Success(user)
+        }
+
+        val steps = useCase(RestoreReturningUserUseCase.Params).toList()
+
+        assertEquals(Answer.Success(ReturningUserRestore.NOTHING_RESTORED), steps.last())
+        coVerify(exactly = 0) { runner.run(any(), any(), any()) }
+    }
+
+    @Test
+    fun `Given a signed-in user with the data When the sync fails Then it is still restored`() = runTest {
+        isSignedIn = true
+        coEvery { runner.run(any(), any(), any()) } returns Answer.Failure(Failure.Network.Connection("offline"))
+
+        val steps = useCase(RestoreReturningUserUseCase.Params).toList()
+
+        assertEquals(Answer.Success(ReturningUserRestore.RESTORED), steps.last())
     }
 
     private companion object {
