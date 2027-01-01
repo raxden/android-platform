@@ -75,6 +75,16 @@ internal class CloudSyncWorkerTest {
     }
 
     @Test
+    fun `Given a document that is never kept When the worker runs Then it retries eight times and stops`() = runTest {
+        coEvery { syncCloudSaveUseCase(any()) } returns
+            Answer.Failure(CloudSyncFailure.SyncedDocumentNotKept(Failure.Unknown("disk full")))
+
+        val results = (0..8).map { attempt -> buildWorker(runAttemptCount = attempt).doWork() }
+
+        assertEquals(List(8) { ListenableWorker.Result.retry() } + ListenableWorker.Result.success(), results)
+    }
+
+    @Test
     fun `Given a rate limited failure When the worker runs Then it retries`() = runTest {
         coEvery { syncCloudSaveUseCase(any()) } returns
             Answer.Failure(CloudSyncFailure.RateLimited(retryAfterSeconds = 5L, message = "slow down"))

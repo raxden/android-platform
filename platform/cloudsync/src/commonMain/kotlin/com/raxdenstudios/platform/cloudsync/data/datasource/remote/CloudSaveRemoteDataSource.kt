@@ -14,7 +14,10 @@ import com.raxdenstudios.platform.core.domain.model.Failure
  */
 internal interface CloudSaveRemoteDataSource {
 
-    /** The cloud save, `null` when the account has none (`404`). */
+    /**
+     * The cloud save, `null` when the account has none (`404` with the code `save_not_found`). Any other `404` is
+     * `Failure.Network.Server`.
+     */
     suspend fun read(): Answer<RemoteCloudSave?, Failure>
 
     /**

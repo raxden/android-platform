@@ -23,11 +23,15 @@ import kotlinx.coroutines.withContext
  * - a newer cloud save → [CloudSyncStatus.UpdateRequired];
  * - the account rejected (`401` after a token refresh: deleted or disabled elsewhere) → signed out on this device, the
  *   data on the device stays;
- * - anything worth retrying (no connection, the server busy, too many conflicts) → the changes stay pending (dirty)
- *   and the background upload is scheduled; it waits for a network and backs off exponentially. When the server said
- *   how long to wait (`Retry-After` of a `429` or `503`, see [CloudSyncFailureRules.retryAfterOf]), the upload is
- *   scheduled to start no sooner than that, replacing the one enqueued. The syncs the user starts ("Sync now") still
- *   run during the wait; when the server refuses one again, its new `Retry-After` moves the upload.
+ * - the cloud save deleted from another device → signed out like after "Delete cloud data" ([DeletedCloudSaveHandler])
+ *   and [CloudSyncEvent.SaveDeletedElsewhere], with no retry and no [CloudSyncEvent.Failed]; the data on the device
+ *   stays. If the sign-out fails, the sync fails with that failure instead, and the next one tries again;
+ * - anything worth retrying (no connection, the server busy, too many conflicts, a synced document that the app could
+ *   not keep) → the changes stay pending (dirty) and the background upload is scheduled; it waits for a network and
+ *   backs off exponentially. When the server said how long to wait (`Retry-After` of a `429` or `503`, see
+ *   [CloudSyncFailureRules.retryAfterOf]), the upload is scheduled to start no sooner than that, replacing the one
+ *   enqueued. The syncs the user starts ("Sync now") still run during the wait; when the server refuses one again, its
+ *   new `Retry-After` moves the upload.
  *
  * If the sync is cancelled or throws, the status goes back to what it was before: it never stays
  * [CloudSyncStatus.Syncing].
@@ -37,6 +41,7 @@ internal class CloudSyncRunner(
     private val cloudSyncEngine: CloudSyncEngine,
     private val cloudSyncStateRepository: CloudSyncStateRepository,
     private val cloudAccountRepository: CloudAccountRepository,
+    private val deletedCloudSaveHandler: DeletedCloudSaveHandler,
 ) {
 
     suspend fun run(
@@ -48,7 +53,7 @@ internal class CloudSyncRunner(
         cloudSyncStateRepository.setStatus(CloudSyncStatus.Syncing)
         var isReported = false
         try {
-            val result = cloudSyncEngine.run(account, mode)
+            val result = signOutIfDeleted(cloudSyncEngine.run(account, mode))
             when (result) {
                 is Answer.Success -> onSynced(trigger, result.value)
                 is Answer.Failure -> onFailed(trigger, result.value)
@@ -59,6 +64,14 @@ internal class CloudSyncRunner(
             // Cancelled (the worker stopped, the scope ended) or an unexpected throwable: no "Syncing" left behind.
             if (!isReported) withContext(NonCancellable) { cloudSyncStateRepository.setStatus(previous) }
         }
+    }
+
+    /** Reports a sync that could not even start, with [failure], like one that failed. */
+    suspend fun reportFailure(
+        trigger: CloudSyncTrigger,
+        failure: Failure,
+    ) {
+        onFailed(trigger, failure)
     }
 
     private suspend fun onSynced(
@@ -88,6 +101,8 @@ internal class CloudSyncRunner(
 
             is Failure.Unauthorized -> onAccountRejected(trigger)
 
+            is CloudSyncFailure.SaveDeletedElsewhere -> onSaveDeletedElsewhere()
+
             else -> onError(trigger, failure)
         }
     }
@@ -98,6 +113,32 @@ internal class CloudSyncRunner(
         cloudAccountRepository.signOut()
         cloudSyncStateRepository.setStatus(CloudSyncStatus.Idle)
         cloudSyncStateRepository.publish(CloudSyncEvent.Failed(trigger, CloudSyncErrorReason.AUTH))
+    }
+
+    /**
+     * Signs out when [result] is [CloudSyncFailure.SaveDeletedElsewhere]. If the sign-out fails, returns its failure:
+     * the version is still recorded, so the next sync comes back here. Once signed out, a version or an upload that
+     * could not be removed does no harm: nothing syncs, and the next sign-in forgets the version.
+     *
+     * Not cancellable: in the background upload, cancelling the pending work cancels the coroutine that runs this.
+     */
+    private suspend fun signOutIfDeleted(
+        result: Answer<CloudSyncOutcome, Failure>,
+    ): Answer<CloudSyncOutcome, Failure> =
+        if (result is Answer.Failure && result.value is CloudSyncFailure.SaveDeletedElsewhere) {
+            withContext(NonCancellable) {
+                when (val signOut = deletedCloudSaveHandler.signOut()) {
+                    is Answer.Failure -> signOut
+                    is Answer.Success -> result.also { deletedCloudSaveHandler.forget() }
+                }
+            }
+        } else {
+            result
+        }
+
+    private suspend fun onSaveDeletedElsewhere() {
+        cloudSyncStateRepository.setStatus(CloudSyncStatus.Idle)
+        cloudSyncStateRepository.publish(CloudSyncEvent.SaveDeletedElsewhere)
     }
 
     private suspend fun onError(

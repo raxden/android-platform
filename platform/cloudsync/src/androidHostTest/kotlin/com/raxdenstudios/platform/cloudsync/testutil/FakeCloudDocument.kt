@@ -11,6 +11,7 @@ internal data class FakeCloudDocument(
     override val schemaVersion: Int = SCHEMA_VERSION,
     val writer: CloudDeviceId = CloudDeviceId("device-a"),
     val savedAtMillis: Long = 0L,
+    val saveId: String? = null,
 ) : CloudDocument {
 
     override val isNewerThanSupported: Boolean = schemaVersion > SCHEMA_VERSION

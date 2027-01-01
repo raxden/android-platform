@@ -39,4 +39,13 @@ sealed interface CloudSyncEvent {
     data class MergeAnomaly(
         val kind: CloudSyncAnomaly,
     ) : CloudSyncEvent
+
+    /**
+     * The cloud save was deleted from another device, so this one signed out and uploaded nothing. The data on the
+     * device stays. Tell the user: the sign-out was not theirs. No [Failed] is published for it.
+     *
+     * It can come from the background upload, with no screen open, and it is not replayed. Collect the events for as
+     * long as the process lives (not in a screen), and store the notice until a screen shows it.
+     */
+    data object SaveDeletedElsewhere : CloudSyncEvent
 }

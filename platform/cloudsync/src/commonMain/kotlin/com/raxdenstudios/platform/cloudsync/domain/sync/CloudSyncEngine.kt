@@ -14,6 +14,7 @@ import com.raxdenstudios.platform.cloudsync.domain.model.CloudSyncDecision
 import com.raxdenstudios.platform.cloudsync.domain.model.CloudSyncDirection
 import com.raxdenstudios.platform.cloudsync.domain.model.CloudSyncFailure
 import com.raxdenstudios.platform.cloudsync.domain.model.CloudSyncOutcome
+import com.raxdenstudios.platform.cloudsync.domain.model.CloudSyncRecord
 import com.raxdenstudios.platform.cloudsync.domain.model.CloudUserId
 import com.raxdenstudios.platform.cloudsync.domain.model.RemoteCloudSave
 import com.raxdenstudios.platform.core.domain.model.Failure
@@ -32,6 +33,12 @@ import kotlin.time.Clock
  *   ([CloudSyncFailure.NewerSchema]).
  * - A write the server refuses as a loss of data (`422`) becomes [CloudSyncDecision.DataRegression]: nothing is
  *   overwritten until the user chooses.
+ * - A device that already synced with the account (it owns the data and there is a recorded version) and finds no cloud
+ *   save stops with [CloudSyncFailure.SaveDeletedElsewhere]: it was deleted from another device, so it is not uploaded
+ *   again.
+ * - Once the cloud holds the document, the store is told ([CloudDocumentRepository.onSynced]) before anything is
+ *   recorded. If that fails, the sync fails with [CloudSyncFailure.SyncedDocumentNotKept] and only the owner and the
+ *   version are recorded: the next sync merges with the account, without asking, and tells the store again.
  * - A sync that ends well stores the account as the owner of the device's data, the new version and the time. It
  *   clears the dirty flag only when nothing changed on the device since the export (the change generation read at
  *   the start of the pass is still the current one).
@@ -66,7 +73,13 @@ internal class CloudSyncEngine(
         account: CloudUserId,
         mode: CloudSyncMode,
         retries: Int,
-    ): Answer<CloudSyncOutcome, Failure> = load(account, mode, retries).coFlatMap { pass -> execute(pass) }
+    ): Answer<CloudSyncOutcome, Failure> = load(account, mode, retries).coFlatMap { pass ->
+        if (pass.isSaveDeletedElsewhere) {
+            Answer.Failure(CloudSyncFailure.SaveDeletedElsewhere(SAVE_DELETED_ELSEWHERE))
+        } else {
+            execute(pass)
+        }
+    }
 
     private suspend fun load(
         account: CloudUserId,
@@ -78,11 +91,11 @@ internal class CloudSyncEngine(
             // Read before the export: a change written after it bumps the generation, so it stays dirty.
             val changeGeneration = cloudSyncStateRepository.getChangeGeneration()
             exportDevice(appVersion).coThen { device ->
-                SyncPass(account, mode, retries, appVersion, cloud, device, owner = null, changeGeneration)
+                SyncPass(account, mode, retries, appVersion, cloud, device, CloudSyncRecord.empty, changeGeneration)
             }
         }
         .coFlatMap { pass ->
-            cloudSyncStateRepository.getRecord().coThen { record -> pass.copy(owner = record.ownerUid) }
+            cloudSyncStateRepository.getRecord().coThen { record -> pass.copy(record = record) }
         }
 
     private suspend fun readCloud(): Answer<CloudSnapshot?, Failure> = remoteCloudSaveRepository.read()
@@ -119,7 +132,7 @@ internal class CloudSyncEngine(
     private fun planOf(
         pass: SyncPass,
     ): CloudSyncStep = CloudSyncPlanner.plan(
-        owner = pass.owner,
+        owner = pass.record.ownerUid,
         account = pass.account,
         device = pass.device,
         cloud = pass.cloud?.document,
@@ -161,7 +174,7 @@ internal class CloudSyncEngine(
                 .coFlatMap { Answer.Failure(CloudSyncFailure.NewerSchema(NEWER_SCHEMA)) }
 
             cloud != null && merged.hasSameContentAs(cloud.document) ->
-                recordSynced(pass, cloud.remote.version)
+                recordSynced(pass, merged, cloud.remote.version)
                     .coThen { outcomeOf(pass, step, merged, CloudSyncDirection.DOWN, cloud.remote.payload.size) }
 
             else -> upload(pass, merged, replace = false).coThen { sizeBytes ->
@@ -176,12 +189,21 @@ internal class CloudSyncEngine(
         }
     }
 
+    /**
+     * Over a cloud save, the device is exported again knowing which one it replaces, so the store can keep its id. A
+     * change made since the start of the pass is uploaded too, and the record stays dirty because of it.
+     */
     private suspend fun replaceCloud(
         pass: SyncPass,
-    ): Answer<CloudSyncOutcome, Failure> = if (pass.cloud?.document?.isNewerThanSupported == true) {
-        Answer.Failure(CloudSyncFailure.NewerSchema(NEWER_SCHEMA))
-    } else {
-        upload(pass, pass.device, replace = true)
+    ): Answer<CloudSyncOutcome, Failure> {
+        val cloud = pass.cloud?.document
+        val document = when {
+            cloud == null -> Answer.Success(pass.device)
+            cloud.isNewerThanSupported -> Answer.Failure(CloudSyncFailure.NewerSchema(NEWER_SCHEMA))
+            else -> cloudDocumentRepository.exportOver(cloud, pass.appVersion, nowMillis())
+        }
+        return document
+            .coFlatMap { device -> upload(pass, device, replace = true) }
             .coThen { sizeBytes -> CloudSyncOutcome(CloudSyncDirection.UP, pass.retries, sizeBytes) }
     }
 
@@ -203,7 +225,7 @@ internal class CloudSyncEngine(
         }
         .coFlatMap { write ->
             remoteCloudSaveRepository.write(write)
-                .coFlatMap { version -> recordSynced(pass, version) }
+                .coFlatMap { version -> recordSynced(pass, document, version) }
                 .coThen { write.payload.size }
         }
         .thenFailure { failure -> regressionAsDecision(failure, pass, document) }
@@ -225,17 +247,29 @@ internal class CloudSyncEngine(
         failure
     }
 
+    /** The cloud holds [document] as [version]: the store is told first, then the sync is recorded. */
     private suspend fun recordSynced(
         pass: SyncPass,
+        document: CloudDocument,
         version: CloudSaveVersion,
-    ): Answer<Unit, Failure> = cloudSyncStateRepository.markSynced(
-        owner = pass.account,
-        version = version,
-        atMillis = nowMillis(),
-        changeGeneration = pass.changeGeneration,
-    )
+    ): Answer<Unit, Failure> = when (val kept = cloudDocumentRepository.onSynced(document)) {
+        is Answer.Failure -> {
+            recordOwner(pass.account, version)
+            Answer.Failure(CloudSyncFailure.SyncedDocumentNotKept(kept.value))
+        }
 
-    /** The device now holds the account's data (merged from a newer cloud save), but nothing was uploaded. */
+        is Answer.Success -> cloudSyncStateRepository.markSynced(
+            owner = pass.account,
+            version = version,
+            atMillis = nowMillis(),
+            changeGeneration = pass.changeGeneration,
+        )
+    }
+
+    /**
+     * The device now holds the account's data, but the sync did not end well: the cloud save is of a newer format, or
+     * the store could not keep the document.
+     */
     private suspend fun recordOwner(
         account: CloudUserId,
         version: CloudSaveVersion,
@@ -280,14 +314,20 @@ internal class CloudSyncEngine(
         val appVersion: String,
         val cloud: CloudSnapshot?,
         val device: CloudDocument,
-        val owner: CloudUserId?,
+        val record: CloudSyncRecord,
         val changeGeneration: Long,
-    )
+    ) {
+
+        /** The device synced with this account before, and its cloud save is gone. */
+        val isSaveDeletedElsewhere: Boolean
+            get() = cloud == null && record.ownerUid == account && record.version != null
+    }
 
     private companion object {
         /** Attempts of one sync when other devices keep writing first (`412`). */
         const val MAX_ATTEMPTS = 3
         const val DECISION_REQUIRED = "The user must choose before the sync goes on"
         const val NEWER_SCHEMA = "The cloud save comes from a newer app: nothing is uploaded"
+        const val SAVE_DELETED_ELSEWHERE = "The cloud save was deleted from another device: nothing is uploaded"
     }
 }

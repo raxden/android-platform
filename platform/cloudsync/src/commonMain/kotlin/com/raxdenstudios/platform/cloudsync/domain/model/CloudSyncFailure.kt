@@ -71,6 +71,29 @@ sealed interface CloudSyncFailure : Failure {
         override val message: String,
     ) : CloudSyncFailure
 
+    /**
+     * This device had already synced with the account and its cloud save no longer exists (`404`): it was deleted from
+     * another device. Nothing was uploaded and the device signs out. The data on the device stays, and signing in again
+     * uploads it as a new cloud save.
+     */
+    data class SaveDeletedElsewhere(
+        override val message: String,
+    ) : CloudSyncFailure
+
+    /**
+     * The cloud holds the document, but the app could not keep it: `CloudDocumentStore.onSynced` failed with [reason].
+     * The changes stay pending and the sync is tried again in the background, like after a connection failure.
+     */
+    data class SyncedDocumentNotKept(
+        val reason: Failure,
+    ) : CloudSyncFailure {
+
+        override val message: String = reason.message
+
+        override val cause: Throwable?
+            get() = reason.cause
+    }
+
     /** The cloud save cannot be read: its payload is not gzip. */
     data class MalformedPayload(
         override val message: String,

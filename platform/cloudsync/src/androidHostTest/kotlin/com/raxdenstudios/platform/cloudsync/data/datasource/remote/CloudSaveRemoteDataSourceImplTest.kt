@@ -103,9 +103,45 @@ internal class CloudSaveRemoteDataSourceImplTest {
 
     @Test
     fun `Given no save yet When it is read Then it is null`() = runTest {
-        server.enqueue(errorResponse(404, "not_found"))
+        server.enqueue(errorResponse(404, "save_not_found"))
 
         assertEquals(Answer.Success(null), dataSource.read())
+    }
+
+    @Test
+    fun `Given any other 404 When the save is read Then it is a server failure and not an empty cloud`() = runTest {
+        val responses = mapOf(
+            "unknown route" to errorResponse(404, "not_found"),
+            "proxy page" to MockResponse().setResponseCode(404).setHeader("Content-Type", "text/html")
+                .setBody("<html>save_not_found</html>"),
+            "no body" to MockResponse().setResponseCode(404),
+            "another JSON" to MockResponse().setResponseCode(404).setBody("""["save_not_found"]"""),
+            "no code" to MockResponse().setResponseCode(404).setBody("""{"message":"save_not_found"}"""),
+        )
+
+        responses.forEach { (name, response) ->
+            server.enqueue(response)
+
+            val result = dataSource.read()
+
+            assertTrue("$name: $result", (result as? Answer.Failure)?.value is Failure.Network.Server)
+        }
+    }
+
+    @Test
+    fun `Given another status with the code of no save When the save is read Then the status decides`() = runTest {
+        server.enqueue(errorResponse(500, "save_not_found"))
+
+        assertTrue((dataSource.read() as Answer.Failure).value is Failure.Network.Server)
+    }
+
+    @Test
+    fun `Given a 404 When the save or the account is deleted Then it still fails as not found`() = runTest {
+        server.enqueue(errorResponse(404, "not_found"))
+        server.enqueue(errorResponse(404, "not_found"))
+
+        assertTrue((dataSource.delete() as Answer.Failure).value is Failure.ResourceNotFound)
+        assertTrue((dataSource.deleteAccount() as Answer.Failure).value is Failure.ResourceNotFound)
     }
 
     @Test

@@ -4,6 +4,7 @@ import com.raxdenstudios.commons.core.Answer
 import com.raxdenstudios.platform.auth.domain.model.AuthFailure
 import com.raxdenstudios.platform.cloudsync.data.repository.CloudAccountRepository
 import com.raxdenstudios.platform.cloudsync.domain.model.CloudSaveVersion
+import com.raxdenstudios.platform.cloudsync.domain.model.CloudSession
 import com.raxdenstudios.platform.cloudsync.domain.model.CloudSyncFailure
 import com.raxdenstudios.platform.cloudsync.domain.model.CloudSyncRecord
 import com.raxdenstudios.platform.cloudsync.domain.model.CloudSyncStatus
@@ -13,6 +14,7 @@ import com.raxdenstudios.platform.cloudsync.domain.model.CloudUserId
 import com.raxdenstudios.platform.cloudsync.domain.sync.CloudSyncGuard
 import com.raxdenstudios.platform.cloudsync.domain.sync.CloudSyncMode
 import com.raxdenstudios.platform.cloudsync.domain.sync.CloudSyncRunner
+import com.raxdenstudios.platform.cloudsync.domain.sync.DeletedCloudSaveHandler
 import com.raxdenstudios.platform.cloudsync.testutil.CloudSyncFixtures
 import com.raxdenstudios.platform.cloudsync.testutil.FakeCloudSyncStateRepository
 import com.raxdenstudios.platform.cloudsync.testutil.FakeRemoteCloudSaveRepository
@@ -34,14 +36,17 @@ internal class CloudAccountUseCasesTest {
     private val remote = FakeRemoteCloudSaveRepository()
     private val state = FakeCloudSyncStateRepository(record = CloudSyncFixtures.record)
     private val runner: CloudSyncRunner = mockk()
+    private val deletedCloudSaveHandler = DeletedCloudSaveHandler(cloudAccountRepository, state)
 
     @Before
     fun setUp() {
         coEvery { guard.checkEnabled() } returns Answer.Success(Unit)
         coEvery { guard.signedInUser() } returns Answer.Success(user)
+        coEvery { cloudAccountRepository.getSession() } returns Answer.Success(CloudSession.SignedOut)
         coEvery { cloudAccountRepository.signIn() } returns Answer.Success(user)
         coEvery { cloudAccountRepository.signOut() } returns Answer.Success(Unit)
         coEvery { runner.run(any(), any(), any()) } returns Answer.Success(CloudSyncFixtures.outcome)
+        coEvery { runner.reportFailure(any(), any()) } returns Unit
     }
 
     @Test
@@ -53,6 +58,75 @@ internal class CloudAccountUseCasesTest {
         assertEquals(Answer.Success(Unit), result)
         coVerify { runner.run(user.uid, CloudSyncTrigger.SIGN_IN, CloudSyncMode.AUTOMATIC) }
     }
+
+    @Test
+    fun `Given a device that synced before When the user signs in Then the first sync runs without the old version`() =
+        runTest {
+            var recordSeen: CloudSyncRecord? = null
+            coEvery { cloudAccountRepository.getSession() } returns Answer.Success(CloudSession.SignedIn(user))
+            coEvery { runner.run(any(), any(), any()) } coAnswers {
+                recordSeen = state.record
+                Answer.Success(CloudSyncFixtures.outcome)
+            }
+
+            SignInToCloudUseCaseImpl(guard, cloudAccountRepository, state, runner)(SignInToCloudUseCase.Params)
+
+            assertEquals(CloudSyncFixtures.record.copy(version = null), recordSeen)
+        }
+
+    /** The app comes back from the picker and syncs by itself before the first sync takes the lock. */
+    @Test
+    fun `Given a signed-out device When the picker opens Then the old version is already forgotten`() = runTest {
+        var recordSeen: CloudSyncRecord? = null
+        coEvery { cloudAccountRepository.signIn() } coAnswers {
+            recordSeen = state.record
+            Answer.Success(user)
+        }
+
+        SignInToCloudUseCaseImpl(guard, cloudAccountRepository, state, runner)(SignInToCloudUseCase.Params)
+
+        assertEquals(CloudSyncFixtures.record.copy(version = null), recordSeen)
+    }
+
+    @Test
+    fun `Given a signed-in device When the user closes the picker Then the version stays`() = runTest {
+        coEvery { cloudAccountRepository.getSession() } returns Answer.Success(CloudSession.SignedIn(user))
+        coEvery { cloudAccountRepository.signIn() } returns Answer.Failure(AuthFailure.Cancelled("closed"))
+
+        SignInToCloudUseCaseImpl(guard, cloudAccountRepository, state, runner)(SignInToCloudUseCase.Params)
+
+        assertEquals(CloudSyncFixtures.record, state.record)
+    }
+
+    @Test
+    fun `Given the version cannot be forgotten When a signed-out user signs in Then it fails without the picker`() =
+        runTest {
+            val failure = Failure.Unknown("disk full")
+            state.recordFailure = { failure }
+
+            val result = SignInToCloudUseCaseImpl(guard, cloudAccountRepository, state, runner)(
+                SignInToCloudUseCase.Params,
+            )
+
+            assertEquals(Answer.Failure(failure), result)
+            coVerify(exactly = 0) { cloudAccountRepository.signIn() }
+            coVerify(exactly = 0) { runner.run(any(), any(), any()) }
+        }
+
+    @Test
+    fun `Given the version cannot be forgotten When already signed in Then the first sync is reported as failed`() =
+        runTest {
+            val failure = Failure.Unknown("disk full")
+            state.recordFailure = { writes -> failure.takeIf { writes == 1 } }
+
+            val result = SignInToCloudUseCaseImpl(guard, cloudAccountRepository, state, runner)(
+                SignInToCloudUseCase.Params,
+            )
+
+            assertEquals(Answer.Success(Unit), result)
+            coVerify(exactly = 1) { runner.reportFailure(CloudSyncTrigger.SIGN_IN, failure) }
+            coVerify(exactly = 0) { runner.run(any(), any(), any()) }
+        }
 
     @Test
     fun `Given the user closes the picker When signing in Then it fails and nothing syncs`() = runTest {
@@ -92,7 +166,7 @@ internal class CloudAccountUseCasesTest {
     @Test
     fun `Given a signed-in account When the cloud data is deleted Then the save is deleted and the device signs out`() =
         runTest {
-            val useCase = DeleteCloudSaveUseCaseImpl(guard, cloudAccountRepository, remote, state)
+            val useCase = DeleteCloudSaveUseCaseImpl(guard, remote, state, deletedCloudSaveHandler)
 
             val result = useCase(DeleteCloudSaveUseCase.Params)
 
@@ -100,12 +174,15 @@ internal class CloudAccountUseCasesTest {
             assertEquals(1, remote.deleteCount)
             assertEquals(CloudSyncFixtures.record.copy(version = null, lastSyncedAtMillis = null), state.record)
             coVerify { cloudAccountRepository.signOut() }
+            assertEquals(1, state.cancelledUploads)
+            assertEquals(CloudSyncStatus.Idle, state.status)
+            assertTrue(state.events.isEmpty())
         }
 
     @Test
     fun `Given the delete fails When the cloud data is deleted Then the device stays signed in`() = runTest {
         remote.deleteResult = Answer.Failure(Failure.Network.Connection("offline"))
-        val useCase = DeleteCloudSaveUseCaseImpl(guard, cloudAccountRepository, remote, state)
+        val useCase = DeleteCloudSaveUseCaseImpl(guard, remote, state, deletedCloudSaveHandler)
 
         val result = useCase(DeleteCloudSaveUseCase.Params)
 
@@ -147,7 +224,7 @@ internal class CloudAccountUseCasesTest {
         }
 
         DeleteCloudAccountUseCaseImpl(guard, cloudAccountRepository, remote, state)(DeleteCloudAccountUseCase.Params)
-        DeleteCloudSaveUseCaseImpl(guard, cloudAccountRepository, remote, state)(DeleteCloudSaveUseCase.Params)
+        DeleteCloudSaveUseCaseImpl(guard, remote, state, deletedCloudSaveHandler)(DeleteCloudSaveUseCase.Params)
 
         assertEquals(0, remote.deleteAccountCount)
         assertEquals(0, remote.deleteCount)

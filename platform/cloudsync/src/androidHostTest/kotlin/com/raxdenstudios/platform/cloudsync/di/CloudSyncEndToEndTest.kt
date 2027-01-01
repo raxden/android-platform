@@ -1,6 +1,8 @@
 package com.raxdenstudios.platform.cloudsync.di
 
 import android.content.Context
+import androidx.work.WorkManager
+import androidx.work.testing.WorkManagerTestInitHelper
 import app.cash.turbine.test
 import com.raxdenstudios.commons.core.Answer
 import com.raxdenstudios.commons.coroutines.DispatcherProvider
@@ -22,6 +24,7 @@ import com.raxdenstudios.platform.cloudsync.document.CloudDocumentStore
 import com.raxdenstudios.platform.cloudsync.domain.ObserveCloudAccountUseCase
 import com.raxdenstudios.platform.cloudsync.domain.ObserveCloudSyncEventsUseCase
 import com.raxdenstudios.platform.cloudsync.domain.ResolveCloudSyncDecisionUseCase
+import com.raxdenstudios.platform.cloudsync.domain.SignInToCloudUseCase
 import com.raxdenstudios.platform.cloudsync.domain.SyncCloudSaveUseCase
 import com.raxdenstudios.platform.cloudsync.domain.model.CloudAccount
 import com.raxdenstudios.platform.cloudsync.domain.model.CloudSyncChoice
@@ -31,13 +34,15 @@ import com.raxdenstudios.platform.cloudsync.domain.model.CloudSyncEvent
 import com.raxdenstudios.platform.cloudsync.domain.model.CloudSyncFailure
 import com.raxdenstudios.platform.cloudsync.domain.model.CloudSyncState
 import com.raxdenstudios.platform.cloudsync.domain.model.CloudSyncTrigger
+import com.raxdenstudios.platform.cloudsync.testutil.FakeCloudDocument
 import com.raxdenstudios.platform.cloudsync.testutil.FakeCloudDocumentStore
 import com.raxdenstudios.platform.core.domain.model.Failure
 import io.mockk.coEvery
 import io.mockk.every
 import io.mockk.mockk
+import kotlinx.coroutines.flow.MutableStateFlow
 import kotlinx.coroutines.flow.first
-import kotlinx.coroutines.flow.flowOf
+import kotlinx.coroutines.flow.map
 import kotlinx.coroutines.test.runTest
 import okhttp3.mockwebserver.MockResponse
 import okhttp3.mockwebserver.MockWebServer
@@ -45,6 +50,7 @@ import okhttp3.mockwebserver.RecordedRequest
 import okio.Buffer
 import org.junit.After
 import org.junit.Assert.assertEquals
+import org.junit.Assert.assertFalse
 import org.junit.Assert.assertTrue
 import org.junit.Before
 import org.junit.Test
@@ -70,11 +76,13 @@ internal class CloudSyncEndToEndTest {
     private val clock = object : Clock {
         override fun now(): Instant = Instant.fromEpochMilliseconds(NOW)
     }
+    private val session = MutableStateFlow<AuthSession>(AuthSession.SignedIn(user))
     private lateinit var koinApplication: KoinApplication
 
     @Before
     fun setUp() {
         server.start()
+        WorkManagerTestInitHelper.initializeTestWorkManager(context)
         koinApplication = createKoin()
     }
 
@@ -87,7 +95,7 @@ internal class CloudSyncEndToEndTest {
     @Test
     fun `Given an empty cloud When it syncs Then the compressed document is uploaded and the version stored`() =
         runTest {
-            server.enqueue(MockResponse().setResponseCode(404).setBody("""{"error":"not_found","message":"none"}"""))
+            server.enqueue(noSave())
             server.enqueue(MockResponse().setHeader("ETag", "\"1\"").setBody("""{"version":1,"updatedAt":5}"""))
 
             val result = sync()
@@ -129,6 +137,143 @@ internal class CloudSyncEndToEndTest {
     }
 
     @Test
+    fun `Given the save was deleted elsewhere When it syncs Then it signs out and only a new sign-in uploads again`() =
+        runTest {
+            server.enqueue(noSave())
+            server.enqueue(MockResponse().setBody("""{"version":1,"updatedAt":5}"""))
+            sync()
+            assertEquals(listOf(setOf("local")), store.synced.map { document -> (document as FakeCloudDocument).notes })
+
+            server.enqueue(noSave())
+            val result = sync()
+
+            assertTrue((result as Answer.Failure).value is CloudSyncFailure.SaveDeletedElsewhere)
+            assertEquals(AuthSession.SignedOut, session.value)
+            assertEquals(3, server.requestCount)
+            assertEquals(setOf("local"), store.notes)
+            val record = context.getSharedPreferences("cloud_save", Context.MODE_PRIVATE)
+            assertEquals("uid-1", record.getString("owner_uid", null))
+            assertFalse(record.contains("version"))
+            assertFalse(record.contains("last_synced_at"))
+
+            assertTrue((sync() as Answer.Failure).value is CloudSyncFailure.NotSignedIn)
+            assertEquals(3, server.requestCount)
+
+            server.enqueue(noSave())
+            server.enqueue(MockResponse().setBody("""{"version":1,"updatedAt":6}"""))
+            signIn()
+
+            assertEquals(5, server.requestCount)
+            repeat(4) { server.takeRequest() }
+            val put = server.takeRequest()
+            assertEquals("PUT /v1/save", put.line())
+            assertEquals("*", put.getHeader("If-None-Match"))
+            assertEquals("1|local", gunzip(put.body))
+            assertEquals(1L, record.getLong("version", 0L))
+        }
+
+    @Test
+    fun `Given the save was deleted while signed out When the user signs in Then it is uploaded at the first try`() =
+        runTest {
+            syncAndSignOut()
+            server.enqueue(noSave())
+            server.enqueue(MockResponse().setBody("""{"version":1,"updatedAt":6}"""))
+
+            signIn()
+
+            assertUploadedAsNew()
+        }
+
+    @Test
+    fun `Given the sign-in sync fails When a later sync finds no save Then it is uploaded as a new one`() = runTest {
+        syncAndSignOut()
+        server.enqueue(MockResponse().setResponseCode(503))
+        signIn()
+        server.enqueue(noSave())
+        server.enqueue(MockResponse().setBody("""{"version":1,"updatedAt":6}"""))
+
+        sync(CloudSyncTrigger.APP_OPEN)
+
+        assertUploadedAsNew()
+    }
+
+    @Test
+    fun `Given the sign-in sync asks When the save is gone at the answer Then it is uploaded as a new one`() = runTest {
+        syncAndSignOut()
+        server.enqueue(cloudSave("1|cloud"))
+        server.enqueue(MockResponse().setResponseCode(422))
+        signIn()
+        server.enqueue(noSave())
+        server.enqueue(MockResponse().setBody("""{"version":1,"updatedAt":6}"""))
+
+        koinApplication.koin.get<ResolveCloudSyncDecisionUseCase>()
+            .invoke(ResolveCloudSyncDecisionUseCase.Params(CloudSyncChoice.USE_DEVICE))
+
+        assertUploadedAsNew(document = "1|cloud,local")
+    }
+
+    @Test
+    fun `Given the save still exists When the user signs in again Then both merge without a question`() = runTest {
+        syncAndSignOut()
+        server.enqueue(cloudSave("1|cloud"))
+        server.enqueue(MockResponse().setBody("""{"version":8,"updatedAt":6}"""))
+
+        signIn()
+
+        assertEquals(AuthSession.SignedIn(user), session.value)
+        assertEquals(setOf("local", "cloud"), store.notes)
+        val put = lastRequest()
+        assertEquals("\"7\"", put.getHeader("If-Match"))
+        assertEquals("1|cloud,local", gunzip(put.body))
+        assertEquals(8L, context.getSharedPreferences("cloud_save", Context.MODE_PRIVATE).getLong("version", 0L))
+    }
+
+    @Test
+    fun `Given a 404 that is not about the save When it syncs Then nothing is uploaded and it stays signed in`() =
+        runTest {
+            server.enqueue(noSave())
+            server.enqueue(MockResponse().setBody("""{"version":1,"updatedAt":5}"""))
+            sync()
+            server.enqueue(MockResponse().setResponseCode(404).setBody("<html>not found</html>"))
+
+            val result = sync()
+
+            assertTrue((result as Answer.Failure).value is Failure.Network.Server)
+            assertEquals(AuthSession.SignedIn(user), session.value)
+            assertEquals(3, server.requestCount)
+        }
+
+    @Test
+    fun `Given a restore whose document is not kept When it syncs again Then it is kept without a question`() =
+        runTest {
+            store.notes = emptySet()
+            var isDiskFull = true
+            boundStore = object : CloudDocumentStore by store {
+                override suspend fun onSynced(
+                    document: CloudDocument,
+                ): Answer<Unit, Failure> =
+                    if (isDiskFull) Answer.Failure(Failure.Unknown("disk full")) else store.onSynced(document)
+            }
+            session.value = AuthSession.SignedOut
+            val record = context.getSharedPreferences("cloud_save", Context.MODE_PRIVATE)
+            server.enqueue(cloudSave("1|cloud"))
+
+            signIn()
+
+            assertEquals(setOf("cloud"), store.notes)
+            assertTrue(record.getBoolean("dirty", false))
+            assertEquals(1, pendingUploads())
+
+            isDiskFull = false
+            server.enqueue(cloudSave("1|cloud"))
+
+            assertTrue(sync(CloudSyncTrigger.BACKGROUND) is Answer.Success)
+            assertEquals(1, store.synced.size)
+            assertFalse(record.getBoolean("dirty", true))
+            assertEquals(2, server.requestCount)
+        }
+
+    @Test
     fun `Given a payload that is not gzip When it syncs Then nothing is written over it`() = runTest {
         server.enqueue(cloudSave("").setBody("not gzip"))
 
@@ -158,7 +303,7 @@ internal class CloudSyncEndToEndTest {
                 document: CloudDocument,
             ) = error("boom")
         }
-        server.enqueue(MockResponse().setResponseCode(404))
+        server.enqueue(noSave())
 
         assertFailedSync { result -> assertTrue(result is Failure.Unknown) }
     }
@@ -180,8 +325,40 @@ internal class CloudSyncEndToEndTest {
         assertEquals(1, server.requestCount)
     }
 
-    private suspend fun sync() = koinApplication.koin.get<SyncCloudSaveUseCase>()
-        .invoke(SyncCloudSaveUseCase.Params(CloudSyncTrigger.MANUAL))
+    private suspend fun sync(
+        trigger: CloudSyncTrigger = CloudSyncTrigger.MANUAL,
+    ) = koinApplication.koin.get<SyncCloudSaveUseCase>().invoke(SyncCloudSaveUseCase.Params(trigger))
+
+    private suspend fun signIn() = koinApplication.koin.get<SignInToCloudUseCase>().invoke(SignInToCloudUseCase.Params)
+
+    /** A device that synced (version 1) and whose user signed out. */
+    private suspend fun syncAndSignOut() {
+        server.enqueue(noSave())
+        server.enqueue(MockResponse().setBody("""{"version":1,"updatedAt":5}"""))
+        assertTrue(sync() is Answer.Success)
+        session.value = AuthSession.SignedOut
+    }
+
+    private fun assertUploadedAsNew(
+        document: String = "1|local",
+    ) {
+        assertEquals(AuthSession.SignedIn(user), session.value)
+        val put = lastRequest()
+        assertEquals("PUT /v1/save", put.line())
+        assertEquals("*", put.getHeader("If-None-Match"))
+        assertEquals(document, gunzip(put.body))
+    }
+
+    private fun lastRequest(): RecordedRequest = List(server.requestCount) { server.takeRequest() }.last()
+
+    private fun noSave(): MockResponse = MockResponse()
+        .setResponseCode(404)
+        .setBody("""{"error":"save_not_found","message":"none"}""")
+
+    private fun pendingUploads(): Int = WorkManager.getInstance(context)
+        .getWorkInfosForUniqueWork("cloud_save_upload")
+        .get()
+        .count { work -> !work.state.isFinished }
 
     private fun cloudSave(
         document: String,
@@ -206,14 +383,36 @@ internal class CloudSyncEndToEndTest {
             }
             factory<CloudDocumentStore> { boundStore }
             single<ObserveAuthSessionUseCase> {
-                mockk { every { this@mockk.invoke(any()) } returns flowOf(Answer.Success(AuthSession.SignedIn(user))) }
+                mockk { every { this@mockk.invoke(any()) } returns session.map { value -> Answer.Success(value) } }
             }
             single<GetIdTokenUseCase> {
                 mockk { coEvery { this@mockk.invoke(any()) } returns Answer.Success(AuthIdToken("token")) }
             }
-            single<SignInWithGoogleUseCase> { mockk() }
-            single<SignInReturningUserWithGoogleUseCase> { mockk() }
-            single<SignOutUseCase> { mockk() }
+            single<SignInWithGoogleUseCase> {
+                mockk {
+                    coEvery { this@mockk.invoke(any()) } coAnswers {
+                        session.value = AuthSession.SignedIn(user)
+                        Answer.Success(user)
+                    }
+                }
+            }
+            single<SignInReturningUserWithGoogleUseCase> {
+                mockk {
+                    coEvery { this@mockk.invoke(any()) } coAnswers {
+                        firstArg<SignInReturningUserWithGoogleUseCase.Params>().onAccountSelected()
+                        session.value = AuthSession.SignedIn(user)
+                        Answer.Success(user)
+                    }
+                }
+            }
+            single<SignOutUseCase> {
+                mockk {
+                    coEvery { this@mockk.invoke(any()) } coAnswers {
+                        session.value = AuthSession.SignedOut
+                        Answer.Success(Unit)
+                    }
+                }
+            }
         }
         val config = CloudSyncConfig(baseUrl = server.url("/").toString(), isAccountAvailable = true, clock = clock)
         return koinApplication {

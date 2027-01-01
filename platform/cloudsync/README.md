@@ -124,12 +124,71 @@ data class NotesSummary(val count: Int) : CloudSummary {
 
 - `CloudDocumentStore` reads the data (`export`), merges a document into it (`merge`), replaces it (`replace`), and converts documents to bytes and back (`encode`, `decode`). The library does the gzip.
 - **`merge` must read the data and write the result in one transaction.** The user can change the data while a sync runs. Merging the same document twice must change nothing.
+- `exportOver` is optional. It is an `export` for the case when the user chose this device and there is a cloud save to replace. By default it calls `export`.
+- `onSynced` is optional. The library calls it when the cloud holds a document: the server accepted the upload, or it already had the same content. Use it to keep the last document that the device and the cloud had in common, for example for a three-way merge. See [Keep the last synced document](#keep-the-last-synced-document).
 - Return errors as `Answer.Failure`. If the store throws, the sync also ends with a failure, and the cloud stays as it was.
-- `encode` and `decode` run on `DispatcherProvider.default`. The other three run where the sync was started, so change the dispatcher to use the disk.
+- `encode` and `decode` run on `DispatcherProvider.default`. The other functions run where the sync was started, so change the dispatcher to use the disk.
 - `decode` must read every old format. A newer format is read as far as possible, with `isNewerThanSupported = true`.
 - `hasContent` decides if the user is asked in the first sync. Do not count things that a new install also has.
 - `CloudSummary` must be a data class. The app casts it to its own type to show it.
 - `CloudDocumentStamp` has the id of this installation, the version of the app and the time. Use the id to keep one counter per device.
+
+### Keep the last synced document
+
+```kotlin
+override suspend fun onSynced(
+    document: CloudDocument,
+): Answer<Unit, Failure> = lastSyncedNotesFile.write(document as NotesDocument)
+```
+
+- It gets the document that was uploaded. If nothing had to be uploaded, it gets the result of `merge` or `replace`.
+- It is not called if the sync fails, if it stops to ask the user, or if the cloud has a newer format. If another device wrote first, only the try that ends well calls it.
+- It runs after the server accepts the document and **before** the library records the sync. If it fails, the sync ends with `CloudSyncFailure.SyncedDocumentNotKept`, the changes stay pending, and a background sync calls it again. So writing the same document twice must change nothing.
+- If it always fails, there is no endless loop. The background sync waits longer each time and stops after 8 retries. A new series starts only when the app starts another sync. If the content is the same, nothing is uploaded again.
+- **The app must drop the document that it kept** when `DeleteCloudSaveUseCase` or `DeleteCloudAccountUseCase` ends well, and when `CloudSyncEvent.SaveDeletedElsewhere` arrives. The library does not call the store in these cases. An old document would make the next merge take missing data for deleted data.
+
+**Dropping it is not enough: give each cloud save an id.** The kept document can belong to another save, and the library does not tell the app:
+
+- The save was deleted and created again while this device did not sync. There is no event, because the device finds a save.
+- The user moved to another account.
+
+Then everything that the new save does not have looks deleted, and the merge would delete it from the device. An app that compares with the kept document must put a random id in its own document. The id is created with each new save and never changes after that. **If the id of the kept document and the id of the document from the cloud are not the same, ignore the kept document** and add the two sides.
+
+The app does not need to know if the cloud is empty. These rules are enough:
+
+| Function | Id of the document that it returns |
+|---|---|
+| `export` | A new random id, every time. It is uploaded only when there is no cloud save. |
+| `exportOver` | The id of the document from the cloud, or a new random one if it has none. It is uploaded when the user chose `USE_DEVICE` and there is a cloud save. |
+| `merge`, `replace` | The id of the document that came from the cloud, or a new random one if it has none |
+
+`exportOver` is the reason why `USE_DEVICE` also changes the other devices. It is still the same save, so they compare with the document that they kept, and they also delete what this device does not have. By default `exportOver` is `export`: with ids, the app must override it.
+
+`hasSameContentAs` must not compare the id. There is one exception: it must return `false` when the document from the cloud has no id, so the next sync uploads one. If the document from the cloud has no id, because an old version of the app wrote it, ignore the kept document too.
+
+```kotlin
+override suspend fun export(
+    stamp: CloudDocumentStamp,
+): Answer<CloudDocument, Failure> = exportAs(newSaveId(), stamp)
+
+override suspend fun exportOver(
+    cloud: CloudDocument,
+    stamp: CloudDocumentStamp,
+): Answer<CloudDocument, Failure> = exportAs((cloud as NotesDocument).saveId ?: newSaveId(), stamp)
+
+override suspend fun merge(
+    document: CloudDocument,
+    stamp: CloudDocumentStamp,
+): Answer<CloudDocument, Failure> {
+    val cloud = document as NotesDocument
+    return lastSyncedNotesFile.read().coFlatMap { kept ->
+        val base = kept?.takeIf { cloud.saveId != null && it.saveId == cloud.saveId }
+        notesRepository
+            .updateInTransaction { local -> NotesMerger.merge(base?.notes, local, cloud.notes) }
+            .then { merged -> cloud.copy(saveId = cloud.saveId ?: newSaveId(), writer = stamp, notes = merged) }
+    }
+}
+```
 
 ## What a sync does
 
@@ -137,6 +196,7 @@ Only one sync runs at a time. It reads the cloud, reads the device, and applies 
 
 | Data on the device belongs to | Device | Cloud | What happens |
 |---|---|---|---|
+| This account, synced since the last sign-in | any | deleted | Nothing is uploaded, and the device [signs out](#the-cloud-save-was-deleted-from-another-device) |
 | This account | any | any | Merge |
 | Another account | any | any | **Asks** (`OtherAccount`). Two accounts are never mixed. |
 | Nobody yet | empty | any | Merge: the cloud is restored without a question |
@@ -150,6 +210,30 @@ Only one sync runs at a time. It reads the cloud, reads the device, and applies 
 - If the server refuses a write because it would lose data, the sync **asks** (`DataRegression`).
 - If something fails and it is worth trying again, a background upload waits for a network and tries at most 8 times. It respects `Retry-After`, up to one hour.
 - If the server rejects the account (`401` twice, the second time with a new token), the device signs out. The data on the device stays.
+
+### The cloud save was deleted from another device
+
+The user deletes the cloud save on phone A. Phone B had already synced with the same account, and now the server answers `404` with the code `save_not_found`. Phone B does not upload its data again. It does the same as `DeleteCloudSaveUseCase`:
+
+- It signs out, forgets the version and the time of the last sync, and cancels the background upload. It does not try again.
+- The data on the device and its owner stay. If the user signs in again with the same account, the data is uploaded as a new cloud save.
+- The sync ends with `CloudSyncFailure.SaveDeletedElsewhere`, and `CloudSyncEvent.SaveDeletedElsewhere` is published. There is no `CloudSyncEvent.Failed`. Use the event to tell the user why the account is signed out.
+- If the sign-out fails, the sync ends with that failure and with `CloudSyncEvent.Failed`. The device is still signed in, and the next sync tries again.
+
+**Do not collect this event in a screen.** It can come from the background upload, when no screen is open, and it is not repeated for a late listener. Collect the events at application level from the start of the process, store the notice, and keep it until a screen shows it:
+
+```kotlin
+// In a class that the Application starts.
+scopeProvider.default.launch {
+    observeCloudSyncEvents(ObserveCloudSyncEventsUseCase.Params).collect { answer ->
+        answer.onCoSuccess { event ->
+            if (event == CloudSyncEvent.SaveDeletedElsewhere) saveDeletedNoticeRepository.setPending()
+        }
+    }
+}
+```
+
+This never happens when the user signs in. `SignInToCloudUseCase` forgets the version that the device had, so if the cloud save is gone, the data is uploaded as a new one at the first try. It is the same if that first sync fails and a later one tries again, or if it asks the user a question first. If the cloud save still exists, it is merged as always, without an extra question. If the version cannot be forgotten (the disk is full, for example), the sign-in fails before the picker opens. If the account was already signed in, the first sync ends as failed.
 
 ### Questions to the user
 
@@ -177,15 +261,27 @@ The state is `CloudSyncState.NeedsDecision(decision)`, and automatic syncs wait.
 | `ResolveCloudSyncDecisionUseCase` | Applies the answer of the user. |
 | `MarkCloudSaveDirtyUseCase`, `ScheduleCloudSaveUploadUseCase` | Remember a change, and upload it in the background. |
 | `ObserveCloudAccountUseCase` | `CloudAccount`: `Unavailable`, `SignedOut` or `SignedIn(email, sync)`. |
-| `ObserveCloudSyncEventsUseCase` | `CloudSyncEvent`s for analytics and messages. They are not repeated for a late listener. |
+| `ObserveCloudSyncEventsUseCase` | `CloudSyncEvent`s for analytics and messages. They are not repeated for a late listener, so collect them at application level. |
 | `IsCloudSaveEnabledUseCase` | If the switch is on and the build can sign in. |
 | `GetCloudAccountInfoUseCase` | What the server has for the account. |
-| `DeleteCloudSaveUseCase`, `DeleteCloudAccountUseCase` | Delete the document, or the whole account, on the server. The data on the device stays. |
+| `DeleteCloudSaveUseCase`, `DeleteCloudAccountUseCase` | Delete the document, or the whole account, on the server. The data on the device stays. After the document is deleted, the other devices sign out in their next sync. |
 | `CloudSyncFailure` | The failures of the module. The failures of the sign-in come from `platform-auth`. |
 
 **The names of the enums are not analytics values.** `CloudSyncTrigger`, `CloudSyncErrorReason`, `CloudSyncDirection`, `CloudSyncDecisionKind` and `CloudSyncChoice` can change their names in a new version. Write a mapper in the app with your own values, and do not send `name`.
 
 The module has no texts, no screens and no analytics. The library binds only its own types in Koin.
+
+### Update from 1.1
+
+Two sealed types have new members. A `when` that lists all the members, without `else`, needs a new branch to compile:
+
+| Type | New branch | What to do |
+|---|---|---|
+| `CloudSyncEvent` | `CloudSyncEvent.SaveDeletedElsewhere ->` (an object, without `is`) | Tell the user that the cloud save was deleted from another device, and that the data on this one stays. Send your analytics event. |
+| `CloudSyncFailure` | `is CloudSyncFailure.SaveDeletedElsewhere ->` | It is not an error to try again. The device is already signed out. |
+| `CloudSyncFailure` | `is CloudSyncFailure.SyncedDocumentNotKept ->` | Only if the app writes `onSynced`. The library tries again by itself. |
+
+`CloudDocumentStore.onSynced` does nothing by default, and `exportOver` calls `export`, so a store that exists needs no change.
 
 ## The server
 
@@ -193,7 +289,7 @@ Every call has `Authorization: Bearer <ID token>`. The body of a document is `ap
 
 | Call | Answer |
 |---|---|
-| `GET /v1/save` | `200` with the document, `ETag` (the version, a number) and `X-Save-Schema-Version`. `X-Save-Updated-At` is optional. `404` if there is none. |
+| `GET /v1/save` | `200` with the document, `ETag` (the version, a number) and `X-Save-Schema-Version`. `X-Save-Updated-At` is optional. `404` with the code `save_not_found` if there is none: a device that had already synced then [signs out](#the-cloud-save-was-deleted-from-another-device). |
 | `PUT /v1/save` | The new version, in the body (`{"version":2,"updatedAt":…}`) or in `ETag`. |
 | `DELETE /v1/save` | Deletes the document. |
 | `GET /v1/account` | `{"uid","providers","createdAt","save"}`. `save` is `null` or `{"version","schemaVersion","sizeBytes","updatedAt","platform"}`. |
@@ -209,12 +305,14 @@ Every call has `Authorization: Bearer <ID token>`. The body of a document is `ap
 | `X-Save-Replace: confirmed` | Only when the user chose `USE_DEVICE`. |
 | `X-App-Platform`, `X-App-Version` | `android`, and the version of the app. |
 
-An error has the body `{"error","message"}`. The library only reads the status:
+An error has the body `{"error","message"}`. The library only reads the status, except for the `404` of `GET /v1/save`:
 
 | Status | Failure |
 |---|---|
 | `400` | `CloudSyncFailure.InvalidRequest` |
 | `401` | `Failure.Unauthorized`, after one try with a new token |
+| `404` of `GET /v1/save` | With the code `save_not_found`, the account has no document and it is not a failure. **With any other code, or without one, it is `Failure.Network.Server`**: nothing is uploaded and the device stays signed in. |
+| `404` of the other calls | `Failure.ResourceNotFound` |
 | `409` | `CloudSyncFailure.NewerSchema` |
 | `412` | `CloudSyncFailure.VersionConflict`, and `ConflictRetriesExhausted` after 3 |
 | `413` | `CloudSyncFailure.PayloadTooLarge` |

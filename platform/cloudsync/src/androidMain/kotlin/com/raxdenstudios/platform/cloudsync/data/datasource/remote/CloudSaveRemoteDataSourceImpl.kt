@@ -7,6 +7,7 @@ import com.raxdenstudios.commons.core.ext.thenFailure
 import com.raxdenstudios.platform.cloudsync.data.datasource.remote.mapper.CloudAccountDtoDataMapper
 import com.raxdenstudios.platform.cloudsync.data.datasource.remote.mapper.CloudSaveFailureMapper
 import com.raxdenstudios.platform.cloudsync.data.network.gateway.CloudSaveGateway
+import com.raxdenstudios.platform.cloudsync.data.network.gateway.CloudSaveHttpError
 import com.raxdenstudios.platform.cloudsync.data.network.gateway.CloudSaveHttpResponse
 import com.raxdenstudios.platform.cloudsync.data.network.model.SaveWrittenDto
 import com.raxdenstudios.platform.cloudsync.domain.model.CloudAccountInfo
@@ -24,7 +25,7 @@ internal class CloudSaveRemoteDataSourceImpl(
 
     override suspend fun read(): Answer<RemoteCloudSave?, Failure> = when (val response = gateway.getSave()) {
         is Answer.Success -> toRemoteSave(response.value)
-        is Answer.Failure -> notFoundAsEmpty(failureMapper.toFailure(response.value))
+        is Answer.Failure -> toEmptyOrFailure(response.value)
     }
 
     override suspend fun write(
@@ -45,12 +46,20 @@ internal class CloudSaveRemoteDataSourceImpl(
         .then { }
         .thenFailure { error -> failureMapper.toFailure(error) }
 
-    private fun notFoundAsEmpty(
-        failure: Failure,
-    ): Answer<RemoteCloudSave?, Failure> = if (failure is Failure.ResourceNotFound) {
-        Answer.Success(null)
-    } else {
-        Answer.Failure(failure)
+    /**
+     * Only a `404` with the code [ERROR_SAVE_NOT_FOUND] says that the account has no save. Any other `404` (a wrong
+     * route, the page of a proxy) is a problem of the server: taken for an empty cloud, it would sign the device out or
+     * upload over nothing.
+     */
+    private fun toEmptyOrFailure(
+        error: CloudSaveHttpError,
+    ): Answer<RemoteCloudSave?, Failure> {
+        val failure = failureMapper.toFailure(error)
+        return when {
+            failure !is Failure.ResourceNotFound -> Answer.Failure(failure)
+            (error as? CloudSaveHttpError.Status)?.errorCode == ERROR_SAVE_NOT_FOUND -> Answer.Success(null)
+            else -> Answer.Failure(Failure.Network.Server(failure.message))
+        }
     }
 
     private fun toRemoteSave(
@@ -108,6 +117,7 @@ internal class CloudSaveRemoteDataSourceImpl(
         ?.let(::CloudSaveVersion)
 
     private companion object {
+        const val ERROR_SAVE_NOT_FOUND = "save_not_found"
         const val HEADER_ETAG = "ETag"
         const val HEADER_IF_MATCH = "If-Match"
         const val HEADER_IF_NONE_MATCH = "If-None-Match"

@@ -20,6 +20,7 @@ internal class CloudSyncFailureRulesTest {
             CloudSyncFailure.RateLimited(retryAfterSeconds = 10L, message = "x"),
             CloudSyncFailure.Unavailable(retryAfterSeconds = null, message = "x"),
             CloudSyncFailure.ConflictRetriesExhausted("x"),
+            CloudSyncFailure.SyncedDocumentNotKept(Failure.Unknown("x")),
         )
         val final = listOf(
             Failure.Unauthorized("x"),
@@ -27,6 +28,7 @@ internal class CloudSyncFailureRulesTest {
             CloudSyncFailure.NewerSchema("x"),
             CloudSyncFailure.DataRegression("x"),
             CloudSyncFailure.InvalidRequest("x"),
+            CloudSyncFailure.SaveDeletedElsewhere("x"),
             Failure.Unknown("x"),
         )
 
@@ -43,7 +45,9 @@ internal class CloudSyncFailureRulesTest {
         val expected = mapOf(
             Failure.Network.Connection("x") to CloudSyncErrorReason.NO_NETWORK,
             Failure.Unauthorized("x") to CloudSyncErrorReason.AUTH,
+            CloudSyncFailure.SaveDeletedElsewhere("x") to CloudSyncErrorReason.AUTH,
             CloudSyncFailure.MalformedPayload("x") to CloudSyncErrorReason.MERGE_ERROR,
+            CloudSyncFailure.SyncedDocumentNotKept(Failure.Unknown("x")) to CloudSyncErrorReason.MERGE_ERROR,
             CloudSyncFailure.ConflictRetriesExhausted("x") to CloudSyncErrorReason.CONFLICT_RETRIES,
             CloudSyncFailure.PayloadTooLarge("x") to CloudSyncErrorReason.TOO_LARGE,
             CloudSyncFailure.NewerSchema("x") to CloudSyncErrorReason.NEWER_SCHEMA,

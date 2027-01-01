@@ -22,7 +22,8 @@ import com.raxdenstudios.platform.core.domain.model.Failure
  * Fails with [CloudSyncFailure.Disabled], [CloudSyncFailure.AccountUnavailable] or [CloudSyncFailure.NotSignedIn]
  * without calling anything; with [CloudSyncFailure.WaitingForUser] when [Params.trigger] is automatic while a
  * decision (or a cancelled regression) waits for the user; with [CloudSyncFailure.DecisionRequired] when the sync
- * stopped to ask; and with the failures of the account API.
+ * stopped to ask; with [CloudSyncFailure.SaveDeletedElsewhere] when the cloud save was deleted from another device,
+ * which also signs out on this one; and with the failures of the account API.
  */
 interface SyncCloudSaveUseCase : SuspendUseCase<SyncCloudSaveUseCase.Params, CloudSyncOutcome> {
 
