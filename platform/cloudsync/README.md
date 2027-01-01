@@ -171,6 +171,7 @@ The state is `CloudSyncState.NeedsDecision(decision)`, and automatic syncs wait.
 | `CloudDocument`, `CloudSummary`, `CloudSyncAnomaly` | The app writes them. |
 | `CloudDocumentStamp`, `CloudDeviceId` | Who writes a document, and when. |
 | `SignInToCloudUseCase` | Opens the Google picker and runs the first sync. On success the account is signed in, even if the sync failed. |
+| `RestoreReturningUserUseCase` | Offers a user who signed in before (reinstall, data cleared) to get their data back, for example on the first launch. A new user sees nothing. It emits `ReturningUserRestore`. |
 | `SignOutOfCloudUseCase` | Signs out and cancels the upload. The data and its owner stay. |
 | `SyncCloudSaveUseCase` | Runs a sync. |
 | `ResolveCloudSyncDecisionUseCase` | Applies the answer of the user. |

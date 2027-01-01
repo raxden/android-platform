@@ -10,6 +10,7 @@ import com.raxdenstudios.commons.coroutines.test.TestDispatcherProvider
 import com.raxdenstudios.commons.preferences.KeyValueStore
 import com.raxdenstudios.platform.auth.domain.GetIdTokenUseCase
 import com.raxdenstudios.platform.auth.domain.ObserveAuthSessionUseCase
+import com.raxdenstudios.platform.auth.domain.SignInReturningUserWithGoogleUseCase
 import com.raxdenstudios.platform.auth.domain.SignInWithGoogleUseCase
 import com.raxdenstudios.platform.auth.domain.SignOutUseCase
 import com.raxdenstudios.platform.cloudsync.CloudSyncConfig
@@ -34,6 +35,7 @@ import com.raxdenstudios.platform.cloudsync.domain.MarkCloudSaveDirtyUseCase
 import com.raxdenstudios.platform.cloudsync.domain.ObserveCloudAccountUseCase
 import com.raxdenstudios.platform.cloudsync.domain.ObserveCloudSyncEventsUseCase
 import com.raxdenstudios.platform.cloudsync.domain.ResolveCloudSyncDecisionUseCase
+import com.raxdenstudios.platform.cloudsync.domain.RestoreReturningUserUseCase
 import com.raxdenstudios.platform.cloudsync.domain.ScheduleCloudSaveUploadUseCase
 import com.raxdenstudios.platform.cloudsync.domain.SignInToCloudUseCase
 import com.raxdenstudios.platform.cloudsync.domain.SignOutOfCloudUseCase
@@ -149,6 +151,7 @@ internal class CloudSyncDILibraryTest {
         val auth = module {
             single<ObserveAuthSessionUseCase> { mockk() }
             single<SignInWithGoogleUseCase> { mockk() }
+            single<SignInReturningUserWithGoogleUseCase> { mockk() }
             single<SignOutUseCase> { mockk() }
             single<GetIdTokenUseCase> { mockk() }
         }
@@ -181,6 +184,7 @@ internal class CloudSyncDILibraryTest {
             SyncCloudSaveUseCase::class,
             ResolveCloudSyncDecisionUseCase::class,
             SignInToCloudUseCase::class,
+            RestoreReturningUserUseCase::class,
             SignOutOfCloudUseCase::class,
             DeleteCloudSaveUseCase::class,
             DeleteCloudAccountUseCase::class,

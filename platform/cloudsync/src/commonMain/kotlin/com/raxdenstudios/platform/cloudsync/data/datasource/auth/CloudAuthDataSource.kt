@@ -31,6 +31,15 @@ internal interface CloudAuthDataSource {
      */
     suspend fun signIn(): Answer<CloudUser, Failure>
 
+    /**
+     * Offers to sign in again only to someone who already used the app with a Google account of the device.
+     * `Failure.ResourceNotFound` when there is nobody to offer it to, and then nothing was shown; otherwise it fails
+     * like [signIn]. [onAccountSelected] is called when the user has chosen an account, before the sign-in ends.
+     */
+    suspend fun signInReturning(
+        onAccountSelected: () -> Unit,
+    ): Answer<CloudUser, Failure>
+
     suspend fun signOut(): Answer<Unit, Failure>
 
     /** The ID token for `Authorization: Bearer`; [forceRefresh] after the server rejected the cached one. */
@@ -51,6 +60,10 @@ internal object UnavailableCloudAuthDataSource : CloudAuthDataSource {
     override suspend fun getSession(): Answer<CloudSession, Failure> = Answer.Success(CloudSession.SignedOut)
 
     override suspend fun signIn(): Answer<CloudUser, Failure> = unavailable()
+
+    override suspend fun signInReturning(
+        onAccountSelected: () -> Unit,
+    ): Answer<CloudUser, Failure> = unavailable()
 
     override suspend fun signOut(): Answer<Unit, Failure> = Answer.Success(Unit)
 

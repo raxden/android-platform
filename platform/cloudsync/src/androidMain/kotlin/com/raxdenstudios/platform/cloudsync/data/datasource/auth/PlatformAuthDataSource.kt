@@ -7,8 +7,10 @@ import com.raxdenstudios.commons.core.ext.thenFailure
 import com.raxdenstudios.commons.coroutines.ext.then
 import com.raxdenstudios.platform.auth.domain.GetIdTokenUseCase
 import com.raxdenstudios.platform.auth.domain.ObserveAuthSessionUseCase
+import com.raxdenstudios.platform.auth.domain.SignInReturningUserWithGoogleUseCase
 import com.raxdenstudios.platform.auth.domain.SignInWithGoogleUseCase
 import com.raxdenstudios.platform.auth.domain.SignOutUseCase
+import com.raxdenstudios.platform.auth.domain.model.AuthFailure
 import com.raxdenstudios.platform.auth.domain.model.AuthSession
 import com.raxdenstudios.platform.auth.domain.model.AuthUser
 import com.raxdenstudios.platform.cloudsync.domain.model.CloudIdToken
@@ -24,6 +26,7 @@ import kotlinx.coroutines.flow.first
 internal class PlatformAuthDataSource(
     private val observeAuthSessionUseCase: ObserveAuthSessionUseCase,
     private val signInWithGoogleUseCase: SignInWithGoogleUseCase,
+    private val signInReturningUserWithGoogleUseCase: SignInReturningUserWithGoogleUseCase,
     private val signOutUseCase: SignOutUseCase,
     private val getIdTokenUseCase: GetIdTokenUseCase,
 ) : CloudAuthDataSource {
@@ -39,6 +42,13 @@ internal class PlatformAuthDataSource(
         .then { user -> user.toCloudUser() }
         .thenFailure { failure -> failure.toSignInFailure() }
 
+    override suspend fun signInReturning(
+        onAccountSelected: () -> Unit,
+    ): Answer<CloudUser, Failure> =
+        signInReturningUserWithGoogleUseCase(SignInReturningUserWithGoogleUseCase.Params(onAccountSelected))
+            .then { user -> user.toCloudUser() }
+            .thenFailure { failure -> failure.toReturningSignInFailure() }
+
     override suspend fun signOut(): Answer<Unit, Failure> = signOutUseCase(SignOutUseCase.Params)
 
     override suspend fun getIdToken(
@@ -52,6 +62,15 @@ internal class PlatformAuthDataSource(
     }
 
     private fun AuthUser.toCloudUser(): CloudUser = CloudUser(uid = CloudUserId(uid.value), email = email)
+
+    /** Without an account to offer or without Play services, nothing was shown. */
+    private fun Failure.toReturningSignInFailure(): Failure = when (this) {
+        is AuthFailure.NoCredential,
+        is AuthFailure.PlayServicesUnavailable,
+        -> Failure.ResourceNotFound(message)
+
+        else -> toSignInFailure()
+    }
 
     /**
      * platform-auth maps the cancellations, the missing account and the missing provider of Credential Manager, and

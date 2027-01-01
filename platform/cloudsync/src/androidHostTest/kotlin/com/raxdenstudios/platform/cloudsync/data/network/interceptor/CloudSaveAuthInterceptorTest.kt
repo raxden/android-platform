@@ -107,6 +107,10 @@ internal class CloudSaveAuthInterceptorTest {
 
         override suspend fun signIn(): Answer<CloudUser, Failure> = Answer.Failure(Failure.Unknown("unused"))
 
+        override suspend fun signInReturning(
+            onAccountSelected: () -> Unit,
+        ): Answer<CloudUser, Failure> = Answer.Failure(Failure.Unknown("unused"))
+
         override suspend fun signOut(): Answer<Unit, Failure> = Answer.Success(Unit)
 
         override suspend fun getIdToken(

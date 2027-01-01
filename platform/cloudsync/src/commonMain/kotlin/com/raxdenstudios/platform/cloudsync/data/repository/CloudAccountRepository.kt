@@ -18,6 +18,11 @@ internal interface CloudAccountRepository {
 
     suspend fun signIn(): Answer<CloudUser, Failure>
 
+    /** See [CloudAuthDataSource.signInReturning]. */
+    suspend fun signInReturning(
+        onAccountSelected: () -> Unit,
+    ): Answer<CloudUser, Failure>
+
     suspend fun signOut(): Answer<Unit, Failure>
 }
 
@@ -32,6 +37,10 @@ internal class CloudAccountRepositoryImpl(
     override suspend fun getSession(): Answer<CloudSession, Failure> = cloudAuthDataSource.getSession()
 
     override suspend fun signIn(): Answer<CloudUser, Failure> = cloudAuthDataSource.signIn()
+
+    override suspend fun signInReturning(
+        onAccountSelected: () -> Unit,
+    ): Answer<CloudUser, Failure> = cloudAuthDataSource.signInReturning(onAccountSelected)
 
     override suspend fun signOut(): Answer<Unit, Failure> = cloudAuthDataSource.signOut()
 }

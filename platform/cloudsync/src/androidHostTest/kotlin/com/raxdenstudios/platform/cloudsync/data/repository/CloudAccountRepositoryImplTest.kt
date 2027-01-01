@@ -61,6 +61,24 @@ internal class CloudAccountRepositoryImplTest {
     }
 
     @Test
+    fun `Given a returning user When signInReturning is called Then the data source answer is returned`() = runTest {
+        val user = CloudUser(uid = CloudUserId("uid-1"), email = null)
+        val onAccountSelected: () -> Unit = {}
+        coEvery { cloudAuthDataSource.signInReturning(onAccountSelected) } returns Answer.Success(user)
+
+        assertEquals(Answer.Success(user), repository.signInReturning(onAccountSelected))
+    }
+
+    @Test
+    fun `Given nobody to offer it to When signInReturning is called Then the failure is returned`() = runTest {
+        val failure = Failure.ResourceNotFound("none")
+        val onAccountSelected: () -> Unit = {}
+        coEvery { cloudAuthDataSource.signInReturning(onAccountSelected) } returns Answer.Failure(failure)
+
+        assertEquals(Answer.Failure(failure), repository.signInReturning(onAccountSelected))
+    }
+
+    @Test
     fun `Given a sign-out When signOut is called Then the data source answer is returned`() = runTest {
         coEvery { cloudAuthDataSource.signOut() } returns Answer.Success(Unit)
 
