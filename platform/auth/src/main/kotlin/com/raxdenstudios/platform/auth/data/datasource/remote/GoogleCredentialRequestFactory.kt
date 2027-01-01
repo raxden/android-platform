@@ -11,10 +11,11 @@ internal interface GoogleCredentialRequestFactory {
 
     /**
      * The bottom sheet with the Google accounts of the device. With [authorizedAccountsOnly], only the accounts that
-     * already signed in to this app are listed, and a single one is chosen without a tap.
+     * already signed in to this app are listed. With [isAutoSelectEnabled], a single one is chosen without a tap.
      */
     fun createAccountSheetRequest(
         authorizedAccountsOnly: Boolean,
+        isAutoSelectEnabled: Boolean = authorizedAccountsOnly,
     ): GetCredentialRequest
 
     /** The "Sign in with Google" dialog, which also lets the user add a Google account to the device. */
@@ -34,10 +35,11 @@ internal class GoogleCredentialRequestFactoryImpl(
 
     override fun createAccountSheetRequest(
         authorizedAccountsOnly: Boolean,
+        isAutoSelectEnabled: Boolean,
     ): GetCredentialRequest = GetGoogleIdOption.Builder()
         .setServerClientId(serverClientId)
         .setFilterByAuthorizedAccounts(authorizedAccountsOnly)
-        .setAutoSelectEnabled(authorizedAccountsOnly)
+        .setAutoSelectEnabled(isAutoSelectEnabled)
         .build()
         .toRequest()
 

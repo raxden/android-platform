@@ -85,6 +85,27 @@ internal class AuthClientImplTest {
     }
 
     @Test
+    fun `Given a returning Google ID token When signing a returning user in Then Firebase signs in with it`() =
+        runTest {
+            coEvery { googleCredentialDataSource.requestReturningGoogleIdToken() } returns
+                Answer.Success(GOOGLE_ID_TOKEN)
+            coEvery { firebaseAuthDataSource.signInWithGoogle(GOOGLE_ID_TOKEN) } returns Answer.Success(AuthUser.mock)
+
+            assertEquals(Answer.Success(AuthUser.mock), client.signInReturningUserWithGoogle())
+            coVerify(exactly = 1) { firebaseAuthDataSource.signInWithGoogle(GOOGLE_ID_TOKEN) }
+        }
+
+    @Test
+    fun `Given no returning account When signing a returning user in Then it fails and Firebase is not called`() =
+        runTest {
+            val failure = Answer.Failure(AuthFailure.NoCredential("none"))
+            coEvery { googleCredentialDataSource.requestReturningGoogleIdToken() } returns failure
+
+            assertEquals(failure, client.signInReturningUserWithGoogle())
+            coVerify(exactly = 0) { firebaseAuthDataSource.signInWithGoogle(any()) }
+        }
+
+    @Test
     fun `Given no signed-in user When reauthenticating Then it fails with NotSignedIn and shows no picker`() = runTest {
         every { firebaseAuthDataSource.getCurrentUser() } returns Answer.Success(null)
 

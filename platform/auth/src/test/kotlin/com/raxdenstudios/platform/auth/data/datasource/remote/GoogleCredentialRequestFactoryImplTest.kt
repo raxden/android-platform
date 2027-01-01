@@ -38,6 +38,16 @@ internal class GoogleCredentialRequestFactoryImplTest {
     }
 
     @Test
+    fun `Given authorized accounts without auto-select When the sheet request is built Then it only filters`() {
+        val option = factory.createAccountSheetRequest(authorizedAccountsOnly = true, isAutoSelectEnabled = false)
+            .credentialOptions.single() as GetGoogleIdOption
+
+        assertEquals(SERVER_CLIENT_ID, option.serverClientId)
+        assertTrue(option.filterByAuthorizedAccounts)
+        assertFalse(option.autoSelectEnabled)
+    }
+
+    @Test
     fun `Given the server client id When the Sign in with Google request is built Then it uses it`() {
         val option = factory.createSignInWithGoogleRequest()
             .credentialOptions.single() as GetSignInWithGoogleOption

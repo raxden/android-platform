@@ -61,11 +61,15 @@ internal class GoogleCredentialDataSourceImplTest {
     private val credentialManager: CredentialManager = mockk()
     private val sheetRequest: GetCredentialRequest = mockk()
     private val authorizedSheetRequest: GetCredentialRequest = mockk()
+    private val returningSheetRequest: GetCredentialRequest = mockk()
     private val signInWithGoogleRequest: GetCredentialRequest = mockk()
     private val clearStateRequest: ClearCredentialStateRequest = mockk()
     private val requestFactory: GoogleCredentialRequestFactory = mockk {
         every { createAccountSheetRequest(authorizedAccountsOnly = false) } returns sheetRequest
         every { createAccountSheetRequest(authorizedAccountsOnly = true) } returns authorizedSheetRequest
+        every {
+            createAccountSheetRequest(authorizedAccountsOnly = true, isAutoSelectEnabled = false)
+        } returns returningSheetRequest
         every { createSignInWithGoogleRequest() } returns signInWithGoogleRequest
         every { createClearStateRequest() } returns clearStateRequest
     }
@@ -310,6 +314,58 @@ internal class GoogleCredentialDataSourceImplTest {
 
         assertEquals(Answer.Success(GOOGLE_ID_TOKEN), dataSource.requestAuthorizedGoogleIdToken())
     }
+
+    @Test
+    fun `Given a returning user picks an account When a returning token is requested Then it is returned`() = runTest {
+        val activity = activity()
+        dataSource.attach(activity)
+        coEvery { credentialManager.getCredential(activity, returningSheetRequest) } returns googleIdTokenResponse()
+
+        assertEquals(Answer.Success(GOOGLE_ID_TOKEN), dataSource.requestReturningGoogleIdToken())
+        coVerify(exactly = 1) { credentialManager.getCredential(any<Context>(), any<GetCredentialRequest>()) }
+    }
+
+    @Test
+    fun `Given no account signed in before When a returning token is requested Then no other picker is shown`() =
+        runTest {
+            val activity = activity()
+            dataSource.attach(activity)
+            coEvery { credentialManager.getCredential(activity, returningSheetRequest) } throws
+                NoCredentialException()
+            coEvery { credentialManager.getCredential(activity, sheetRequest) } returns googleIdTokenResponse()
+            coEvery { credentialManager.getCredential(activity, signInWithGoogleRequest) } returns
+                googleIdTokenResponse()
+
+            val result = dataSource.requestReturningGoogleIdToken()
+
+            assertTrue((result as Answer.Failure).value is AuthFailure.NoCredential)
+            coVerify(exactly = 1) { credentialManager.getCredential(any<Context>(), any<GetCredentialRequest>()) }
+            coVerify(exactly = 1) { credentialManager.getCredential(activity, returningSheetRequest) }
+        }
+
+    @Test
+    fun `Given the user closes the sheet When a returning token is requested Then it fails with Cancelled`() = runTest {
+        val activity = activity()
+        dataSource.attach(activity)
+        coEvery { credentialManager.getCredential(activity, returningSheetRequest) } throws
+            GetCredentialCancellationException()
+
+        val result = dataSource.requestReturningGoogleIdToken()
+
+        assertTrue((result as Answer.Failure).value is AuthFailure.Cancelled)
+        coVerify(exactly = 1) { credentialManager.getCredential(any<Context>(), any<GetCredentialRequest>()) }
+    }
+
+    @Test
+    fun `Given no resumed activity When a returning token is requested Then it fails with ResourceNotFound`() =
+        runTest {
+            dataSource.attach(activity(state = Lifecycle.State.CREATED))
+
+            val result = dataSource.requestReturningGoogleIdToken()
+
+            assertTrue((result as Answer.Failure).value is Failure.ResourceNotFound)
+            coVerify(exactly = 0) { credentialManager.getCredential(any<Context>(), any<GetCredentialRequest>()) }
+        }
 
     @Test
     fun `Given the attached activity is destroyed When a Google ID token is requested Then it fails`() = runTest {

@@ -54,6 +54,13 @@ internal interface GoogleCredentialDataSource {
      */
     suspend fun requestAuthorizedGoogleIdToken(): Answer<String, Failure>
 
+    /**
+     * Shows the sheet only with the accounts that already signed in to this app, and always waits for a tap. Without
+     * any, it answers [AuthFailure.NoCredential] and the user sees nothing: no other picker follows. The other
+     * failures are the ones of [requestGoogleIdToken].
+     */
+    suspend fun requestReturningGoogleIdToken(): Answer<String, Failure>
+
     /** Forgets the account chosen last, so the picker does not choose it on its own after a sign-out. */
     suspend fun clearCredentialState(): Answer<Unit, Failure>
 }
@@ -99,6 +106,10 @@ internal class GoogleCredentialDataSourceImpl(
     override suspend fun requestAuthorizedGoogleIdToken(): Answer<String, Failure> =
         requestIdToken(requestFactory.createAccountSheetRequest(authorizedAccountsOnly = true))
             .orWhenNoCredential { requestGoogleIdToken() }
+
+    override suspend fun requestReturningGoogleIdToken(): Answer<String, Failure> = requestIdToken(
+        requestFactory.createAccountSheetRequest(authorizedAccountsOnly = true, isAutoSelectEnabled = false),
+    )
 
     override suspend fun clearCredentialState(): Answer<Unit, Failure> =
         coRunCatching { credentialManager.clearCredentialState(requestFactory.createClearStateRequest()) }

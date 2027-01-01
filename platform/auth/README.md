@@ -73,6 +73,7 @@ This is the only way to attach the activity. Apps without App Startup are not su
 | Action | Call | What happens |
 |---|---|---|
 | Sign in | `SignInWithGoogleUseCase` | Shows the sheet with the Google accounts of the device. With no account on the device, it shows the "Sign in with Google" dialog, where the user can add one. The Firebase account is created the first time. |
+| Sign in again after a reinstall | `SignInReturningUserWithGoogleUseCase` | Shows the sheet only with the Google accounts that already signed in to this app, and waits for a tap. Without any, it shows nothing and answers `AuthFailure.NoCredential`, so the app can call it on its own. Google may also hide the sheet from a returning user (it then answers `NoCredential` or `Cancelled`), so keep `SignInWithGoogleUseCase` somewhere. |
 | Switch account | `SignInWithGoogleUseCase` while signed in | The new account replaces the old one. Compare the `uid`s before merging any data. |
 | Sign out | `SignOutUseCase` | Signs out of Firebase and clears the Google account chosen last, so the next sign-in shows the picker. The account and its data are kept. |
 | Delete | `DeleteAccountUseCase` | Deletes the Firebase user and signs out. On `AuthFailure.RequiresRecentLogin`, run `ReauthenticateWithGoogleUseCase` and call it again. |
@@ -83,7 +84,7 @@ This is the only way to attach the activity. Apps without App Startup are not su
 | Situation | Answer |
 |---|---|
 | The user closes the Google account picker, the system interrupts it, or its activity is destroyed | `AuthFailure.Cancelled`. Do not show an error. |
-| No Google account was chosen | `AuthFailure.NoCredential` |
+| No Google account was chosen, or none signed in before (`SignInReturningUserWithGoogleUseCase`) | `AuthFailure.NoCredential` |
 | Google Play services is missing or too old | `AuthFailure.PlayServicesUnavailable`. The picker is not shown. |
 | No signed-in account (ID token, reauthentication, deletion) | `AuthFailure.NotSignedIn`. Firebase is not called and no picker is shown. |
 | Firebase asks for a recent sign-in before a deletion | `AuthFailure.RequiresRecentLogin` |
@@ -101,11 +102,12 @@ This is the only way to attach the activity. Apps without App Startup are not su
 |---|---|
 | `AuthDILibrary(googleServerClientId)` | Koin library. It binds every use case, `AuthClient` and the internal activity binder. |
 | `AuthActivityInitializer` | Opt-in androidx.startup initializer. It attaches every resumed `ComponentActivity` to the library, so the Google account picker can open. Turn it on in the app manifest; sign-in needs it. |
-| `AuthClient` | The single contract under the use cases: `observeSession`, `signInWithGoogle`, `reauthenticateWithGoogle`, `getIdToken(forceRefresh)`, `signOut`, `deleteAccount`. Inject it where one contract is simpler, for example in an OkHttp interceptor. |
+| `AuthClient` | The single contract under the use cases: `observeSession`, `signInWithGoogle`, `signInReturningUserWithGoogle`, `reauthenticateWithGoogle`, `getIdToken(forceRefresh)`, `signOut`, `deleteAccount`. Inject it where one contract is simpler, for example in an OkHttp interceptor. |
 | `AuthSession`, `AuthUser`, `AuthUserId`, `AuthProvider`, `AuthIdToken` | Domain models. |
 | `AuthFailure` | `Cancelled`, `NoCredential`, `PlayServicesUnavailable`, `NotSignedIn`, `RequiresRecentLogin`, `AccountMismatch`. |
 | `ObserveAuthSessionUseCase` | Emits the session now and after every sign-in, sign-out and deletion. |
 | `SignInWithGoogleUseCase` | Shows the Google account picker and signs in. |
+| `SignInReturningUserWithGoogleUseCase` | Offers to sign in again to a returning user; a new user sees nothing. |
 | `ReauthenticateWithGoogleUseCase` | Confirms the signed-in account again, before a deletion. |
 | `GetIdTokenUseCase` | Returns the ID token for a backend call. |
 | `SignOutUseCase` | Signs out on this device. |
