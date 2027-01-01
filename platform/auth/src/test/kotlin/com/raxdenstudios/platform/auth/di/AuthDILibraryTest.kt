@@ -10,6 +10,7 @@ import com.raxdenstudios.platform.auth.domain.DeleteAccountUseCase
 import com.raxdenstudios.platform.auth.domain.GetIdTokenUseCase
 import com.raxdenstudios.platform.auth.domain.ObserveAuthSessionUseCase
 import com.raxdenstudios.platform.auth.domain.ReauthenticateWithGoogleUseCase
+import com.raxdenstudios.platform.auth.domain.SignInReturningUserWithGoogleUseCase
 import com.raxdenstudios.platform.auth.domain.SignInWithGoogleUseCase
 import com.raxdenstudios.platform.auth.domain.SignOutUseCase
 import com.raxdenstudios.platform.core.di.CoreDILibrary
@@ -74,6 +75,7 @@ internal class AuthDILibraryTest {
         assertNotNull(koin.get<AuthClient>())
         assertNotNull(koin.get<ObserveAuthSessionUseCase>())
         assertNotNull(koin.get<SignInWithGoogleUseCase>())
+        assertNotNull(koin.get<SignInReturningUserWithGoogleUseCase>())
         assertNotNull(koin.get<ReauthenticateWithGoogleUseCase>())
         assertNotNull(koin.get<GetIdTokenUseCase>())
         assertNotNull(koin.get<SignOutUseCase>())

@@ -39,6 +39,14 @@ interface AuthClient {
     suspend fun signInWithGoogle(): Answer<AuthUser, Failure>
 
     /**
+     * Like [signInWithGoogle], but only for someone who already signed in to this app with a Google account of the
+     * device, also before the app data was cleared or the app was reinstalled. The sheet lists only those accounts and
+     * waits for a tap. Without any, it answers [AuthFailure.NoCredential] and shows nothing, so the app can call it
+     * without the user asking for it.
+     */
+    suspend fun signInReturningUserWithGoogle(): Answer<AuthUser, Failure>
+
+    /**
      * Confirms the signed-in account with Google again, as Firebase asks before deleting it
      * ([AuthFailure.RequiresRecentLogin]). [AuthFailure.NotSignedIn] without an account, and
      * [AuthFailure.AccountMismatch] when the user picks another Google account.
@@ -82,6 +90,10 @@ internal class AuthClientImpl(
 
     override suspend fun signInWithGoogle(): Answer<AuthUser, Failure> =
         googleCredentialDataSource.requestGoogleIdToken()
+            .coFlatMap { googleIdToken -> firebaseAuthDataSource.signInWithGoogle(googleIdToken) }
+
+    override suspend fun signInReturningUserWithGoogle(): Answer<AuthUser, Failure> =
+        googleCredentialDataSource.requestReturningGoogleIdToken()
             .coFlatMap { googleIdToken -> firebaseAuthDataSource.signInWithGoogle(googleIdToken) }
 
     override suspend fun reauthenticateWithGoogle(): Answer<Unit, Failure> {

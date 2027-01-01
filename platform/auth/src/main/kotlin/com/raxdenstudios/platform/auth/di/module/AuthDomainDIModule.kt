@@ -8,6 +8,8 @@ import com.raxdenstudios.platform.auth.domain.ObserveAuthSessionUseCase
 import com.raxdenstudios.platform.auth.domain.ObserveAuthSessionUseCaseImpl
 import com.raxdenstudios.platform.auth.domain.ReauthenticateWithGoogleUseCase
 import com.raxdenstudios.platform.auth.domain.ReauthenticateWithGoogleUseCaseImpl
+import com.raxdenstudios.platform.auth.domain.SignInReturningUserWithGoogleUseCase
+import com.raxdenstudios.platform.auth.domain.SignInReturningUserWithGoogleUseCaseImpl
 import com.raxdenstudios.platform.auth.domain.SignInWithGoogleUseCase
 import com.raxdenstudios.platform.auth.domain.SignInWithGoogleUseCaseImpl
 import com.raxdenstudios.platform.auth.domain.SignOutUseCase
@@ -24,6 +26,7 @@ internal class AuthDomainDIModule : DIModule {
     override fun get(): Module = module {
         factoryOf(::ObserveAuthSessionUseCaseImpl) bind ObserveAuthSessionUseCase::class
         factoryOf(::SignInWithGoogleUseCaseImpl) bind SignInWithGoogleUseCase::class
+        factoryOf(::SignInReturningUserWithGoogleUseCaseImpl) bind SignInReturningUserWithGoogleUseCase::class
         factoryOf(::ReauthenticateWithGoogleUseCaseImpl) bind ReauthenticateWithGoogleUseCase::class
         factoryOf(::GetIdTokenUseCaseImpl) bind GetIdTokenUseCase::class
         factoryOf(::SignOutUseCaseImpl) bind SignOutUseCase::class
