@@ -15,18 +15,21 @@ internal class SignInReturningUserWithGoogleUseCaseImplTest {
     private val authClient: AuthClient = mockk()
     private val useCase = SignInReturningUserWithGoogleUseCaseImpl(authClient)
 
+    private val onAccountSelected: () -> Unit = {}
+    private val params = SignInReturningUserWithGoogleUseCase.Params(onAccountSelected)
+
     @Test
     fun `Given the client succeeds When invoked Then its value is returned`() = runTest {
-        coEvery { authClient.signInReturningUserWithGoogle() } returns Answer.Success(AuthUser.mock)
+        coEvery { authClient.signInReturningUserWithGoogle(onAccountSelected) } returns Answer.Success(AuthUser.mock)
 
-        assertEquals(Answer.Success(AuthUser.mock), useCase(SignInReturningUserWithGoogleUseCase.Params))
+        assertEquals(Answer.Success(AuthUser.mock), useCase(params))
     }
 
     @Test
     fun `Given the client fails When invoked Then the failure is returned`() = runTest {
         val failure = Answer.Failure(AuthFailure.NoCredential("none"))
-        coEvery { authClient.signInReturningUserWithGoogle() } returns failure
+        coEvery { authClient.signInReturningUserWithGoogle(onAccountSelected) } returns failure
 
-        assertEquals(failure, useCase(SignInReturningUserWithGoogleUseCase.Params))
+        assertEquals(failure, useCase(params))
     }
 }

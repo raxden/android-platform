@@ -7,6 +7,7 @@ import com.raxdenstudios.commons.coroutines.DispatcherProvider
 import com.raxdenstudios.commons.coroutines.test.TestDispatcherProvider
 import com.raxdenstudios.platform.auth.domain.GetIdTokenUseCase
 import com.raxdenstudios.platform.auth.domain.ObserveAuthSessionUseCase
+import com.raxdenstudios.platform.auth.domain.SignInReturningUserWithGoogleUseCase
 import com.raxdenstudios.platform.auth.domain.SignInWithGoogleUseCase
 import com.raxdenstudios.platform.auth.domain.SignOutUseCase
 import com.raxdenstudios.platform.auth.domain.model.AuthIdToken
@@ -211,6 +212,7 @@ internal class CloudSyncEndToEndTest {
                 mockk { coEvery { this@mockk.invoke(any()) } returns Answer.Success(AuthIdToken("token")) }
             }
             single<SignInWithGoogleUseCase> { mockk() }
+            single<SignInReturningUserWithGoogleUseCase> { mockk() }
             single<SignOutUseCase> { mockk() }
         }
         val config = CloudSyncConfig(baseUrl = server.url("/").toString(), isAccountAvailable = true, clock = clock)

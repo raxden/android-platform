@@ -5,6 +5,7 @@ import app.cash.turbine.test
 import com.raxdenstudios.commons.core.Answer
 import com.raxdenstudios.platform.auth.domain.GetIdTokenUseCase
 import com.raxdenstudios.platform.auth.domain.ObserveAuthSessionUseCase
+import com.raxdenstudios.platform.auth.domain.SignInReturningUserWithGoogleUseCase
 import com.raxdenstudios.platform.auth.domain.SignInWithGoogleUseCase
 import com.raxdenstudios.platform.auth.domain.SignOutUseCase
 import com.raxdenstudios.platform.auth.domain.model.AuthFailure
@@ -31,12 +32,14 @@ internal class PlatformAuthDataSourceTest {
 
     private val observeAuthSessionUseCase: ObserveAuthSessionUseCase = mockk()
     private val signInWithGoogleUseCase: SignInWithGoogleUseCase = mockk()
+    private val signInReturningUserWithGoogleUseCase: SignInReturningUserWithGoogleUseCase = mockk()
     private val signOutUseCase: SignOutUseCase = mockk()
     private val getIdTokenUseCase: GetIdTokenUseCase = mockk()
 
     private val dataSource = PlatformAuthDataSource(
         observeAuthSessionUseCase = observeAuthSessionUseCase,
         signInWithGoogleUseCase = signInWithGoogleUseCase,
+        signInReturningUserWithGoogleUseCase = signInReturningUserWithGoogleUseCase,
         signOutUseCase = signOutUseCase,
         getIdTokenUseCase = getIdTokenUseCase,
     )
@@ -128,6 +131,56 @@ internal class PlatformAuthDataSourceTest {
     }
 
     @Test
+    fun `Given a returning user signs in When signInReturning is called Then the user is returned`() = runTest {
+        val onAccountSelected: () -> Unit = {}
+        coEvery { signInReturningUserWithGoogleUseCase(any()) } returns Answer.Success(authUser)
+
+        assertEquals(Answer.Success(user), dataSource.signInReturning(onAccountSelected))
+        coVerify {
+            signInReturningUserWithGoogleUseCase(SignInReturningUserWithGoogleUseCase.Params(onAccountSelected))
+        }
+    }
+
+    @Test
+    fun `Given there is no returning account When signInReturning is called Then there is nothing to offer`() =
+        runTest {
+            coEvery { signInReturningUserWithGoogleUseCase(any()) } returns
+                Answer.Failure(AuthFailure.NoCredential("none"))
+
+            assertEquals(Answer.Failure(Failure.ResourceNotFound("none")), dataSource.signInReturning {})
+        }
+
+    @Test
+    fun `Given Play services is unavailable When signInReturning is called Then there is nothing to offer`() = runTest {
+        coEvery { signInReturningUserWithGoogleUseCase(any()) } returns
+            Answer.Failure(AuthFailure.PlayServicesUnavailable("outdated"))
+
+        assertEquals(Answer.Failure(Failure.ResourceNotFound("outdated")), dataSource.signInReturning {})
+    }
+
+    @Test
+    fun `Given the user closed the sheet When signInReturning is called Then the cancellation is unchanged`() =
+        runTest {
+            val cancelled = AuthFailure.Cancelled("closed")
+            coEvery { signInReturningUserWithGoogleUseCase(any()) } returns Answer.Failure(cancelled)
+
+            assertEquals(Answer.Failure(cancelled), dataSource.signInReturning {})
+        }
+
+    @Test
+    fun `Given a Credential Manager error When signInReturning is called Then it is the picker failure`() = runTest {
+        val cause = GetCredentialUnknownException("sheet left open")
+        coEvery { signInReturningUserWithGoogleUseCase(any()) } returns
+            Answer.Failure(Failure.Unknown(message = "unknown", cause = cause))
+
+        val result = dataSource.signInReturning {}
+
+        val failure = (result as Answer.Failure).value
+        assertTrue(failure is CloudSyncFailure.SignInPickerFailed)
+        assertEquals(cause.type, (failure as CloudSyncFailure.SignInPickerFailed).errorType)
+    }
+
+    @Test
     fun `Given a signed-in account When signOut is called Then the use case result is returned`() = runTest {
         coEvery { signOutUseCase(any()) } returns Answer.Success(Unit)
 
@@ -174,9 +227,11 @@ internal class PlatformAuthDataSourceTest {
     }
 
     @Test
-    fun `Given the unavailable data source When signIn or getIdToken are called Then they fail`() = runTest {
+    fun `Given the unavailable data source When signing in or reading the token Then they fail`() = runTest {
+        var selections = 0
         val results = listOf(
             UnavailableCloudAuthDataSource.signIn(),
+            UnavailableCloudAuthDataSource.signInReturning { selections++ },
             UnavailableCloudAuthDataSource.getIdToken(forceRefresh = false),
         )
 
@@ -184,6 +239,7 @@ internal class PlatformAuthDataSourceTest {
             assertTrue(result is Answer.Failure)
             assertTrue((result as Answer.Failure).value is CloudSyncFailure.AccountUnavailable)
         }
+        assertEquals(0, selections)
     }
 
     private companion object {

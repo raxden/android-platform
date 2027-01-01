@@ -106,6 +106,46 @@ internal class AuthClientImplTest {
         }
 
     @Test
+    fun `Given a returning account is chosen When signing in Then the callback runs once before Firebase`() = runTest {
+        val calls = mutableListOf<String>()
+        coEvery { googleCredentialDataSource.requestReturningGoogleIdToken() } returns
+            Answer.Success(GOOGLE_ID_TOKEN)
+        coEvery { firebaseAuthDataSource.signInWithGoogle(GOOGLE_ID_TOKEN) } coAnswers {
+            calls += "firebase"
+            Answer.Success(AuthUser.mock)
+        }
+
+        client.signInReturningUserWithGoogle { calls += "accountSelected" }
+
+        assertEquals(listOf("accountSelected", "firebase"), calls)
+    }
+
+    @Test
+    fun `Given Firebase fails When signing a returning user in Then the callback still ran once`() = runTest {
+        val failure = Answer.Failure(Failure.Network.Connection("offline"))
+        var selections = 0
+        coEvery { googleCredentialDataSource.requestReturningGoogleIdToken() } returns
+            Answer.Success(GOOGLE_ID_TOKEN)
+        coEvery { firebaseAuthDataSource.signInWithGoogle(GOOGLE_ID_TOKEN) } returns failure
+
+        val result = client.signInReturningUserWithGoogle { selections++ }
+
+        assertEquals(failure, result)
+        assertEquals(1, selections)
+    }
+
+    @Test
+    fun `Given no account is given When signing a returning user in Then the callback does not run`() = runTest {
+        var selections = 0
+        coEvery { googleCredentialDataSource.requestReturningGoogleIdToken() } returns
+            Answer.Failure(AuthFailure.Cancelled("closed"))
+
+        client.signInReturningUserWithGoogle { selections++ }
+
+        assertEquals(0, selections)
+    }
+
+    @Test
     fun `Given no signed-in user When reauthenticating Then it fails with NotSignedIn and shows no picker`() = runTest {
         every { firebaseAuthDataSource.getCurrentUser() } returns Answer.Success(null)
 

@@ -2,6 +2,7 @@ package com.raxdenstudios.platform.auth.client
 
 import com.raxdenstudios.commons.core.Answer
 import com.raxdenstudios.commons.core.ext.onFailure
+import com.raxdenstudios.commons.core.ext.onSuccess
 import com.raxdenstudios.commons.coroutines.ext.coFlatMap
 import com.raxdenstudios.commons.coroutines.ext.onCoSuccess
 import com.raxdenstudios.commons.coroutines.ext.then
@@ -42,9 +43,12 @@ interface AuthClient {
      * Like [signInWithGoogle], but only for someone who already signed in to this app with a Google account of the
      * device, also before the app data was cleared or the app was reinstalled. The sheet lists only those accounts and
      * waits for a tap. Without any, it answers [AuthFailure.NoCredential] and shows nothing, so the app can call it
-     * without the user asking for it.
+     * without the user asking for it. [onAccountSelected] is called once the user has chosen an account and the sheet
+     * is closed, before Firebase signs in (a network call): show progress from then on. The sign-in may still fail.
      */
-    suspend fun signInReturningUserWithGoogle(): Answer<AuthUser, Failure>
+    suspend fun signInReturningUserWithGoogle(
+        onAccountSelected: () -> Unit = {},
+    ): Answer<AuthUser, Failure>
 
     /**
      * Confirms the signed-in account with Google again, as Firebase asks before deleting it
@@ -92,9 +96,11 @@ internal class AuthClientImpl(
         googleCredentialDataSource.requestGoogleIdToken()
             .coFlatMap { googleIdToken -> firebaseAuthDataSource.signInWithGoogle(googleIdToken) }
 
-    override suspend fun signInReturningUserWithGoogle(): Answer<AuthUser, Failure> =
-        googleCredentialDataSource.requestReturningGoogleIdToken()
-            .coFlatMap { googleIdToken -> firebaseAuthDataSource.signInWithGoogle(googleIdToken) }
+    override suspend fun signInReturningUserWithGoogle(
+        onAccountSelected: () -> Unit,
+    ): Answer<AuthUser, Failure> = googleCredentialDataSource.requestReturningGoogleIdToken()
+        .onSuccess { onAccountSelected() }
+        .coFlatMap { googleIdToken -> firebaseAuthDataSource.signInWithGoogle(googleIdToken) }
 
     override suspend fun reauthenticateWithGoogle(): Answer<Unit, Failure> {
         if (!isSignedIn()) return Answer.Failure(AuthFailure.NotSignedIn(NOT_SIGNED_IN))

@@ -18,7 +18,10 @@ import com.raxdenstudios.platform.core.domain.model.Failure
 interface SignInReturningUserWithGoogleUseCase :
     SuspendUseCase<SignInReturningUserWithGoogleUseCase.Params, AuthUser> {
 
-    data object Params
+    /** @property onAccountSelected See [AuthClient.signInReturningUserWithGoogle]. */
+    data class Params(
+        val onAccountSelected: () -> Unit = {},
+    )
 }
 
 internal class SignInReturningUserWithGoogleUseCaseImpl(
@@ -27,5 +30,5 @@ internal class SignInReturningUserWithGoogleUseCaseImpl(
 
     override suspend fun invoke(
         params: SignInReturningUserWithGoogleUseCase.Params,
-    ): Answer<AuthUser, Failure> = authClient.signInReturningUserWithGoogle()
+    ): Answer<AuthUser, Failure> = authClient.signInReturningUserWithGoogle(params.onAccountSelected)
 }

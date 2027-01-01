@@ -17,6 +17,8 @@ import com.raxdenstudios.platform.cloudsync.domain.ObserveCloudSyncEventsUseCase
 import com.raxdenstudios.platform.cloudsync.domain.ObserveCloudSyncEventsUseCaseImpl
 import com.raxdenstudios.platform.cloudsync.domain.ResolveCloudSyncDecisionUseCase
 import com.raxdenstudios.platform.cloudsync.domain.ResolveCloudSyncDecisionUseCaseImpl
+import com.raxdenstudios.platform.cloudsync.domain.RestoreReturningUserUseCase
+import com.raxdenstudios.platform.cloudsync.domain.RestoreReturningUserUseCaseImpl
 import com.raxdenstudios.platform.cloudsync.domain.ScheduleCloudSaveUploadUseCase
 import com.raxdenstudios.platform.cloudsync.domain.ScheduleCloudSaveUploadUseCaseImpl
 import com.raxdenstudios.platform.cloudsync.domain.SignInToCloudUseCase
@@ -56,6 +58,16 @@ internal class CloudSyncDomainDIModule(
         factoryOf(::SyncCloudSaveUseCaseImpl) bind SyncCloudSaveUseCase::class
         factoryOf(::ResolveCloudSyncDecisionUseCaseImpl) bind ResolveCloudSyncDecisionUseCase::class
         factoryOf(::SignInToCloudUseCaseImpl) bind SignInToCloudUseCase::class
+        factory<RestoreReturningUserUseCase> {
+            RestoreReturningUserUseCaseImpl(
+                cloudSyncGuard = get(),
+                cloudAccountRepository = get(),
+                cloudSyncStateRepository = get(),
+                cloudDocumentRepository = get(),
+                cloudSyncRunner = get(),
+                clock = config.clock,
+            )
+        }
         factoryOf(::SignOutOfCloudUseCaseImpl) bind SignOutOfCloudUseCase::class
         factoryOf(::DeleteCloudSaveUseCaseImpl) bind DeleteCloudSaveUseCase::class
         factoryOf(::DeleteCloudAccountUseCaseImpl) bind DeleteCloudAccountUseCase::class
