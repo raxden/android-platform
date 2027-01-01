@@ -33,6 +33,7 @@ dependencies {
         api(projects.platform.announcement)
         api(projects.platform.auth)
         api(projects.platform.billing)
+        api(projects.platform.cloudsync)
         api(projects.platform.consent)
         api(projects.platform.core)
         api(projects.platform.ui)
