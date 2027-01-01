@@ -64,6 +64,12 @@ single<APIDataProvider> {
 The `ChuckerInterceptor` is bound, but this module does not pass it to `DefaultHttpClientFactory`. Add it yourself where you need it.
 Chucker is the full library in debug builds and the no-op library in release builds.
 
+## Minified builds
+
+The module ships the R8 rule that `NetworkResponse<Body, ErrorBody>` needs in Retrofit services with suspend functions.
+Without it, every call fails in release builds. Add `@SerializedName` to the fields of your Gson models: `@Expose` alone
+lets R8 rename them.
+
 ## NetworkError to Failure
 
 `NetworkError<*>.toFailure()` is in `com.raxdenstudios.platform.network.ext`.

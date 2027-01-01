@@ -10,6 +10,10 @@ plugins {
 
 android {
     namespace = "com.raxdenstudios.platform.network"
+
+    defaultConfig {
+        consumerProguardFiles("consumer-rules.pro")
+    }
 }
 
 versioning {
